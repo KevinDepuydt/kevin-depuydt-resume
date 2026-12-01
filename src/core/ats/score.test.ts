@@ -1,0 +1,123 @@
+import { scoreCv } from 'core/ats/score';
+import type { AtsCriterion, Cv, Entry, JobOffer, Library } from 'core/model';
+
+const variant = (id: string, fr: Record<string, string | string[]>) => ({
+  id,
+  name: id,
+  content: { fr, en: {} },
+});
+
+const entries: Entry[] = [
+  { id: 'exp1', kind: 'experience', facts: {}, variants: [
+    variant('v1', { role: 'Dev', description: ['Built apps with React'] }),
+    variant('v2', { role: 'Dev', description: ['Built GraphQL APIs'] }),
+  ] },
+  { id: 'exp2', kind: 'experience', facts: {}, variants: [variant('v1', { role: 'Dev', description: ['GraphQL gateway'] })] },
+  { id: 'sk1', kind: 'skill', facts: {}, variants: [variant('v1', { label: 'Azure' })] },
+];
+
+const library = (email = 'a@b.c', phone = '123'): Library => ({
+  profile: {
+    name: 'N',
+    contact: { email, phone, linkedin: '', github: '' },
+    headlines: [variant('h', { title: 'Developer', introduction: 'Hello' })],
+  },
+  entries,
+});
+
+const cv = (overrides: Partial<Cv> = {}): Cv => ({
+  id: 'cv',
+  name: 'cv',
+  lang: 'fr',
+  theme: 'default',
+  template: 'one-column',
+  showPhoto: false,
+  headlineVariantId: 'h',
+  sections: [
+    { kind: 'experience', items: [{ entryId: 'exp1', variantId: 'v1' }] },
+    { kind: 'skill', items: [{ entryId: 'sk1', variantId: 'v1' }] },
+  ],
+  updatedAt: '',
+  ...overrides,
+});
+
+const crit = (id: string, label: string, importance: AtsCriterion['importance']): AtsCriterion => ({
+  id,
+  label,
+  synonyms: [],
+  category: 'hardSkill',
+  importance,
+});
+
+const offer = (criteria: AtsCriterion[], lang?: JobOffer['lang']): JobOffer => ({
+  id: 'o',
+  title: 't',
+  rawText: '',
+  criteria,
+  lang,
+});
+
+const mixed = [crit('react', 'React', 'required'), crit('azure', 'Azure', 'required'), crit('gql', 'GraphQL', 'preferred')];
+
+describe('scoreCv', () => {
+  it('all required found in experience -> keywordScore 100', () => {
+    const report = scoreCv({ cv: cv(), library: library(), offer: offer([crit('react', 'React', 'required')]), vars: {} });
+    expect(report.keywordScore).toBe(100);
+    expect(report.score).toBe(100);
+  });
+
+  it('mixed', () => {
+    const report = scoreCv({ cv: cv(), library: library(), offer: offer(mixed), vars: {} });
+    expect(report.results.map((r) => r.credit)).toEqual([1, 0.6, 0]);
+    expect(report.keywordScore).toBe(69);
+    expect(report.score).toBe(69);
+    expect(report.issues).toEqual([]);
+  });
+
+  it('penalties stack', () => {
+    const report = scoreCv({ cv: cv({ template: 'two-columns' }), library: library(), offer: offer(mixed, 'en'), vars: {} });
+    expect(report.issues.map((i) => i.code)).toEqual(['twoColumns', 'langMismatch']);
+    expect(report.score).toBe(69 - 10 - 15);
+  });
+
+  it('flags missing contact and overflow, clamps at 0', () => {
+    const report = scoreCv({
+      cv: cv(),
+      library: library(' ', '123'),
+      offer: offer([crit('gql', 'GraphQL', 'required')]),
+      vars: {},
+      overflowsOnePage: true,
+    });
+    expect(report.issues.map((i) => i.code)).toEqual(['missingContact', 'overflow']);
+    expect(report.score).toBe(0);
+  });
+
+  it('no criteria -> keywordScore 0 and no results', () => {
+    const report = scoreCv({ cv: cv(), library: library(), offer: offer([]), vars: {} });
+    expect(report.keywordScore).toBe(0);
+    expect(report.results).toEqual([]);
+  });
+
+  it('repetition does not add', () => {
+    const lib = library();
+    lib.entries = [
+      { id: 'e', kind: 'experience', facts: {}, variants: [variant('v', { d: 'React React React React React' })] },
+    ];
+    const c = cv({ sections: [{ kind: 'experience', items: [{ entryId: 'e', variantId: 'v' }] }] });
+    const report = scoreCv({ cv: c, library: lib, offer: offer([crit('react', 'React', 'required')]), vars: {} });
+    expect(report.results[0].credit).toBe(1);
+  });
+
+  it('deterministic', () => {
+    const input = { cv: cv(), library: library(), offer: offer(mixed), vars: {} };
+    expect(scoreCv(input)).toEqual(scoreCv(input));
+  });
+
+  it('suggests unselected variant containing missing criterion', () => {
+    const report = scoreCv({ cv: cv(), library: library(), offer: offer(mixed), vars: {} });
+    expect(report.suggestions).toEqual([
+      { criterionId: 'gql', entryId: 'exp1', variantId: 'v2', alreadySelected: true },
+      { criterionId: 'gql', entryId: 'exp2', variantId: 'v1', alreadySelected: false },
+    ]);
+  });
+});

@@ -1,0 +1,103 @@
+import type { AtsCriterion, Cv, JobOffer, Library, Variant } from 'core/model';
+import { resolveCv } from 'core/resolve';
+import { cvToSections, findCriterion, matchesTerm } from 'core/ats/text';
+import type { Zone } from 'core/ats/text';
+
+export const WEIGHTS = { required: 3, preferred: 1 } as const;
+export const CREDITS = { strong: 1, weak: 0.6 } as const;
+export const PENALTIES = { twoColumns: 10, missingContact: 10, langMismatch: 15, overflow: 5 } as const;
+
+export interface CriterionResult {
+  criterion: AtsCriterion;
+  zones: Zone[];
+  credit: number;
+}
+
+export interface StructureIssue {
+  code: 'twoColumns' | 'missingContact' | 'langMismatch' | 'overflow';
+  penalty: number;
+}
+
+export interface Suggestion {
+  criterionId: string;
+  entryId: string;
+  variantId: string;
+  alreadySelected: boolean;
+}
+
+export interface AtsReport {
+  score: number;
+  keywordScore: number;
+  results: CriterionResult[];
+  issues: StructureIssue[];
+  suggestions: Suggestion[];
+}
+
+const creditFor = (zones: Zone[]): number => {
+  if (zones.includes('headline') || zones.includes('experience')) return CREDITS.strong;
+  return zones.length > 0 ? CREDITS.weak : 0;
+};
+
+const variantText = (variant: Variant, lang: Cv['lang'], facts: Record<string, string>): string =>
+  [...Object.values(variant.content[lang] ?? {}), ...Object.values(facts)]
+    .map((v) => (Array.isArray(v) ? v.join('\n') : v))
+    .join('\n');
+
+export function scoreCv(input: {
+  cv: Cv;
+  library: Library;
+  offer: JobOffer;
+  vars: Record<string, string | number>;
+  overflowsOnePage?: boolean;
+}): AtsReport {
+  const { cv, library, offer, vars, overflowsOnePage } = input;
+  const sections = cvToSections(resolveCv(cv, library, vars));
+  const criteria = offer.criteria ?? [];
+
+  const results: CriterionResult[] = criteria.map((criterion) => {
+    const zones = findCriterion(sections, criterion);
+    return { criterion, zones, credit: creditFor(zones) };
+  });
+
+  const totalWeight = results.reduce((sum, r) => sum + WEIGHTS[r.criterion.importance], 0);
+  const earned = results.reduce((sum, r) => sum + WEIGHTS[r.criterion.importance] * r.credit, 0);
+  const keywordScore = totalWeight === 0 ? 0 : Math.round((100 * earned) / totalWeight);
+
+  const issues: StructureIssue[] = [];
+  if (cv.template === 'two-columns') issues.push({ code: 'twoColumns', penalty: PENALTIES.twoColumns });
+  const { email, phone } = library.profile.contact;
+  if (email.trim() === '' || phone.trim() === '') {
+    issues.push({ code: 'missingContact', penalty: PENALTIES.missingContact });
+  }
+  if (offer.lang !== undefined && offer.lang !== cv.lang) {
+    issues.push({ code: 'langMismatch', penalty: PENALTIES.langMismatch });
+  }
+  if (overflowsOnePage === true) issues.push({ code: 'overflow', penalty: PENALTIES.overflow });
+
+  const penalty = issues.reduce((sum, i) => sum + i.penalty, 0);
+  const score = Math.min(100, Math.max(0, keywordScore - penalty));
+
+  const displayed = new Map<string, string>();
+  for (const section of cv.sections) for (const item of section.items) displayed.set(item.entryId, item.variantId);
+
+  const suggestions: Suggestion[] = [];
+  for (const { criterion, credit } of results) {
+    if (credit >= 1) continue;
+    const terms = [criterion.label, ...criterion.synonyms];
+    for (const entry of library.entries) {
+      for (const variant of entry.variants) {
+        if (displayed.get(entry.id) === variant.id) continue;
+        const text = variantText(variant, cv.lang, entry.facts);
+        if (!terms.some((term) => matchesTerm(text, term))) continue;
+        suggestions.push({
+          criterionId: criterion.id,
+          entryId: entry.id,
+          variantId: variant.id,
+          alreadySelected: displayed.has(entry.id),
+        });
+      }
+    }
+  }
+
+  return { score, keywordScore, results, issues, suggestions };
+}
