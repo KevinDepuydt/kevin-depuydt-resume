@@ -5,8 +5,8 @@ import { MaterialIcon } from 'components/common/icons.styled';
 import { SectionHeader } from 'components/common/headers.styled';
 import { ContactList, ContactListItem } from 'components/contact/Contact.styled';
 
-import { ReactComponent as GithubIconSvg } from 'assets/github-icon.svg';
-import { ReactComponent as LinkedinIconSvg } from 'assets/linkedin-icon.svg';
+import GithubIconSvg from 'assets/github-icon.svg?react';
+import LinkedinIconSvg from 'assets/linkedin-icon.svg?react';
 
 
 export default function Contact() {
