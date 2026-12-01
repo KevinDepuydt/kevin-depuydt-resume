@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A personal "CV factory" built with Vite, React, TypeScript, styled-components and Dexie (IndexedDB). A CV is rendered as a fixed A4 page and meant to be exported to PDF with the browser's print dialog (cmd+p). The app is fully static: no backend. For now it shows the most recently updated CV (routing and the editor come later).
+A personal "CV factory" built with Vite, React, TypeScript, styled-components and Dexie (IndexedDB). A CV is rendered as a fixed A4 page and meant to be exported to PDF with the browser's print dialog (cmd+p). The app is fully static: no backend. Pages (react-router, `src/routes.tsx`): CV list, composition (`ComposePage`: section panels, live preview, ATS panel), library editor, job offers (`/offers`), settings, print view.
 
 ## Commands
 
@@ -30,6 +30,10 @@ A personal "CV factory" built with Vite, React, TypeScript, styled-components an
 **Theming:** `src/styling/theme.ts` exports theme objects that spread a shared `themeBase` (A4 sizes, spacing) and add colors, plus the `themes` record keyed by `ThemeId`. To add a theme, define it there and add its id to `ThemeId` in `src/core/model.ts`. Styled components read values via `${({ theme }) => theme.x}`.
 
 **Print styles:** `src/styling/global-styles.ts` defines `@page { size: A4 }` and `@media print` rules that remove the page shadow. Any on-screen-only control needs an id hidden there. The sidebar uses `-webkit-print-color-adjust: exact` so its dark background prints.
+
+**ATS score (`src/core/ats/`, pure):** `text.ts` flattens a resolved CV into zoned text (headline, experience, skills, other) and matches criteria (label + synonyms, accent/case-insensitive); `score.ts` `scoreCv({ cv, library, offer, vars, overflowsOnePage })` returns the score, keyword score, per-criterion results, structure issues and suggestions; `extract.ts` asks Claude to extract an offer's criteria. Scoring is deterministic and a criterion counts once however often it occurs. Barème: criterion weight required 3 / preferred 1; credit 1 when found in headline or experiences, 0.6 when only in skills/other, 0 when missing; keyword score = round(100 * earned / total weight); structure penalties: two-column template −10, missing email/phone −10, CV language different from the offer's −15, more than one page −5; final score = keyword score − penalties, clamped to 0..100. `src/pages/ats/AtsPanel.tsx` shows it in the composition page when the CV is linked to an offer, with clickable suggestions (`setVariant` / `toggleItem`).
+
+**Claude API:** the API key and model are stored locally in the `settings` table (set in the settings page; no backend). Extraction calls the API straight from the browser with `@anthropic-ai/sdk` (`dangerouslyAllowBrowser: true`); the default model is `claude-opus-5-5`.
 
 ## Conventions
 

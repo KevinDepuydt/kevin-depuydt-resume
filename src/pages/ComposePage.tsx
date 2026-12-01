@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { Cv, EntryKind } from 'core/model';
 import { resolveCv } from 'core/resolve';
-import { useCv, useLibrary, useOffers } from 'db/hooks';
+import { useCv, useLibrary, useOffer, useOffers } from 'db/hooks';
 import { saveCv } from 'db/repository';
 import { getDeveloperActivityYears } from 'helpers/dates';
+import AtsPanel from 'pages/ats/AtsPanel';
 import { moveSection } from 'pages/compose/compose';
 import CvSettingsBar from 'pages/compose/CvSettingsBar';
 import SectionPanel from 'pages/compose/SectionPanel';
@@ -33,6 +34,7 @@ export default function ComposePage() {
   const cv = useCv(id);
   const library = useLibrary();
   const offers = useOffers();
+  const offer = useOffer(cv?.offerId ?? '');
   const [overflows, setOverflows] = useState(false);
 
   const resolved = useMemo(
@@ -81,7 +83,11 @@ export default function ComposePage() {
           </PreviewScaler>
         </PreviewFrame>
         {overflows && <p role="status">Le CV dépasse une page</p>}
-        <aside data-ats-panel />
+        <aside data-ats-panel>
+          {cv.offerId && (
+            <AtsPanel cv={cv} library={library} offer={offer} overflowsOnePage={overflows} onChange={save} />
+          )}
+        </aside>
       </PreviewColumn>
     </Layout>
   );

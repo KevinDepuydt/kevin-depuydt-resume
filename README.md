@@ -10,6 +10,14 @@ Use browser print feature (cmd+p) to print or save the resume as PDF.
 
 The resume content is stored in the browser (IndexedDB). On first launch the database is filled from `src/data/seed.json`, which is generated from `scripts/legacy/{en,fr}.json` by `npm run seed`.
 
+## Features
+
+- Library of entries (experiences, skills, education…) with several FR/EN text variants.
+- CV composition: pick entries and variants, reorder sections, live A4 preview, print to PDF.
+- Job offers: paste an offer and let Claude extract its criteria (API key stored locally in the settings page, called directly from the browser).
+- ATS score of a CV against its linked offer (keyword match, structure penalties) with clickable suggestions.
+- Everything is stored in the browser (IndexedDB); no backend.
+
 ## Available Scripts
 
 In the project directory, you can run:
