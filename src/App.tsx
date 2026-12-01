@@ -1,30 +1,38 @@
-import { ThemeProvider } from 'styled-components';
-import Wrapper from 'components/wrapper/Wrapper';
-import { AppTheme, defaultTheme } from 'styling/theme';
-import { GlobalStyles } from 'styling/global-styles';
-import LanguageSelector from 'components/language-selector/LanguageSelector';
-import { useState } from 'react';
-import ThemeSelector from 'components/theme-selector/ThemeSelector';
+import { useEffect } from 'react';
+import { resolveCv } from 'core/resolve';
+import { useCvs, useLibrary } from 'db/hooks';
+import { ensureSeeded } from 'db/repository';
+import { getDeveloperActivityYears } from 'helpers/dates';
+import CvDocument from 'templates/CvDocument';
 
+import profilePhotoSrc from 'assets/photo-cv.jpg';
+
+
+async function loadPhoto(): Promise<Blob | undefined> {
+  try {
+    const response = await fetch(profilePhotoSrc);
+    return response.ok ? await response.blob() : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /**
- * App component is responsible for displaying
- * - the resume
- * - a toolbar with language selector and a download button
+ * App component seeds the local database on first launch,
+ * then displays the most recently updated CV (routing comes later).
  */
 export default function App() {
-  const [theme, setTheme] = useState<AppTheme>(defaultTheme);
+  const library = useLibrary();
+  const cvs = useCvs();
 
-  function handleLanguageChange() {
-    window.location.reload();
-  }
+  useEffect(() => {
+    loadPhoto()
+      .then((photo) => ensureSeeded(photo))
+      .catch((error) => console.error('Failed to seed the database', error));
+  }, []);
 
-  return (
-    <ThemeProvider theme={theme}>
-      <GlobalStyles />
-      <LanguageSelector onChange={handleLanguageChange} />
-      <ThemeSelector onChange={setTheme} />
-      <Wrapper />
-    </ThemeProvider>
-  );
+  const cv = cvs?.[0];
+  if (!library || !cv) return null;
+
+  return <CvDocument cv={resolveCv(cv, library, { years: getDeveloperActivityYears() })} />;
 }

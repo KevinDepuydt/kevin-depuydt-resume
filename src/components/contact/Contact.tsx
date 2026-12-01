@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import React from 'react';
+import type { Contact as ContactInfo } from 'core/model';
 import { Container } from 'components/common/containers.styled';
 import { MaterialIcon } from 'components/common/icons.styled';
 import { SectionHeader } from 'components/common/headers.styled';
@@ -9,18 +9,22 @@ import GithubIconSvg from 'assets/github-icon.svg?react';
 import LinkedinIconSvg from 'assets/linkedin-icon.svg?react';
 
 
-export default function Contact() {
-  const { t } = useTranslation();
-  const [items] = useState([
-    { icon: <MaterialIcon>mail</MaterialIcon>, text: t('contact.email') },
-    { icon: <MaterialIcon>phone</MaterialIcon>, text: t('contact.phone') },
-    { icon: <LinkedinIconSvg />, text: t('contact.linkedin') },
-    { icon: <GithubIconSvg />, text: t('contact.github') },
-  ]);
+interface ContactProps {
+  title: string;
+  contact: ContactInfo;
+}
+
+export default function Contact({ title, contact }: ContactProps) {
+  const items = [
+    { icon: <MaterialIcon>mail</MaterialIcon>, text: contact.email },
+    { icon: <MaterialIcon>phone</MaterialIcon>, text: contact.phone },
+    { icon: <LinkedinIconSvg />, text: contact.linkedin },
+    { icon: <GithubIconSvg />, text: contact.github },
+  ];
 
   return (
     <Container>
-      <SectionHeader primary>{t('contact.title')}</SectionHeader>
+      <SectionHeader primary>{title}</SectionHeader>
       <ContactList>
         {items.map(({ icon, text }, index) => (
           <ContactListItem key={`contact-item-${index}`}>

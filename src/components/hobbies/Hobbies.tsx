@@ -1,20 +1,19 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import { Container } from 'components/common/containers.styled';
 import { SectionHeader } from 'components/common/headers.styled';
 import { List, ListItem } from 'components/common/lists.styled';
+import type { SectionProps } from 'components/common/section';
+import { textField } from 'helpers/fields';
 
 
-export default function Hobbies() {
-  const { t } = useTranslation();
-  const items = (t('hobbies.list', { returnObjects: true }) as unknown as string[] | undefined) ?? [];
+export default function Hobbies({ title, items }: SectionProps) {
   return (
     <Container>
-      <SectionHeader>{t('hobbies.title')}</SectionHeader>
+      <SectionHeader>{title}</SectionHeader>
       <List>
         {items.map((item, index) => (
           <ListItem key={`hobbies-item-${index}`}>
-            {item}
+            {textField(item, 'label')}
           </ListItem>
         ))}
       </List>

@@ -1,7 +1,7 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import { Container } from 'components/common/containers.styled';
 import { SectionHeader } from 'components/common/headers.styled';
+import type { SectionProps } from 'components/common/section';
 import {
   Item,
   ItemGroup,
@@ -10,29 +10,20 @@ import {
   ItemSchool,
   ItemLocation, ItemDiplomaDetails
 } from 'components/education/Education.styled';
+import { textField } from 'helpers/fields';
 
 
-interface EducationItem {
-  diploma: string;
-  diplomaDetails: string;
-  date: string;
-  school: string;
-  location: string;
-}
-
-export default function Education() {
-  const { t } = useTranslation();
-  const items = (t('education.list', { returnObjects: true }) as unknown as EducationItem[] | undefined) ?? [];
+export default function Education({ title, items }: SectionProps) {
   return (
     <Container>
-      <SectionHeader>{t('education.title')}</SectionHeader>
+      <SectionHeader>{title}</SectionHeader>
       {items.map((item, index) => (
         <Item key={`education-item-${index}`}>
           <ItemGroup>
-            <ItemDiploma>{item.diploma}</ItemDiploma>, <ItemDiplomaDetails>{item.diplomaDetails}</ItemDiplomaDetails>
+            <ItemDiploma>{textField(item, 'diploma')}</ItemDiploma>, <ItemDiplomaDetails>{textField(item, 'diplomaDetails')}</ItemDiplomaDetails>
           </ItemGroup>
           <ItemGroup>
-            <ItemDate>{item.date}</ItemDate> | <ItemSchool>{item.school}</ItemSchool> | <ItemLocation>{item.location}</ItemLocation>
+            <ItemDate>{textField(item, 'date')}</ItemDate> | <ItemSchool>{item.facts.school}</ItemSchool> | <ItemLocation>{textField(item, 'location')}</ItemLocation>
           </ItemGroup>
         </Item>
       ))}

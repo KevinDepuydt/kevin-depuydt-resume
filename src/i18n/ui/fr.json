@@ -1,0 +1,12 @@
+{
+  "sections": {
+    "experience": "Expérience professionnelle",
+    "education": "Formation",
+    "skill": "Compétences",
+    "softSkill": "Soft skills",
+    "language": "Langues",
+    "hobby": "Centres d'intérêts",
+    "reference": "Réferences",
+    "contact": "Contact"
+  }
+}

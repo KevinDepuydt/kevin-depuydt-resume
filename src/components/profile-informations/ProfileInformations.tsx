@@ -1,16 +1,18 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import { Container } from 'components/common/containers.styled';
 import { FullName, JobTitle } from 'components/profile-informations/ProfileInformations.styled';
 
 
+interface ProfileInformationsProps {
+  name: string;
+  title: string;
+}
 
-export default function ProfileInformations() {
-  const { t } = useTranslation();
+export default function ProfileInformations({ name, title }: ProfileInformationsProps) {
   return (
     <Container>
-      <FullName>{t('profile.name')}</FullName>
-      <JobTitle>{t('profile.job')}</JobTitle>
+      <FullName>{name}</FullName>
+      <JobTitle>{title}</JobTitle>
     </Container>
   );
 }

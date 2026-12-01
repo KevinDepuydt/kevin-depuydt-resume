@@ -1,20 +1,19 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import { Container } from 'components/common/containers.styled';
 import { SectionHeader } from 'components/common/headers.styled';
 import { List, ListItem } from 'components/common/lists.styled';
+import type { SectionProps } from 'components/common/section';
+import { textField } from 'helpers/fields';
 
 
-export default function SoftSkills() {
-  const { t } = useTranslation();
-  const items = (t('soft-skills.list', { returnObjects: true }) as unknown as string[] | undefined) ?? [];
+export default function SoftSkills({ title, items }: SectionProps) {
   return (
     <Container>
-      <SectionHeader>{t('soft-skills.title')}</SectionHeader>
+      <SectionHeader>{title}</SectionHeader>
       <List>
         {items.map((item, index) => (
           <ListItem key={`soft-skills-item-${index}`}>
-            {item}
+            {textField(item, 'label')}
           </ListItem>
         ))}
       </List>

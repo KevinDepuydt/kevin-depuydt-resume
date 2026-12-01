@@ -1,7 +1,7 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
 import { Container } from 'components/common/containers.styled';
 import { SectionHeader } from 'components/common/headers.styled';
+import type { SectionProps } from 'components/common/section';
 import {
   ItemsContainer,
   Item,
@@ -10,31 +10,24 @@ import {
   ItemJob,
   ItemContact
 } from 'components/references/References.styled';
+import { textField } from 'helpers/fields';
 
 
-interface ReferenceItem {
-  name: string;
-  job: string;
-  contact: string;
-}
-
-export default function References() {
-  const { t } = useTranslation();
-  const items = (t('references.list', { returnObjects: true }) as unknown as ReferenceItem[] | undefined) ?? [];
+export default function References({ title, items }: SectionProps) {
   return (
     <Container>
-      <SectionHeader>{t('references.title')}</SectionHeader>
+      <SectionHeader>{title}</SectionHeader>
       <ItemsContainer>
         {items.map((item, index) => (
           <Item key={`references-item-${index}`}>
             <ItemGroup>
-              <ItemName>{item.name}</ItemName>
+              <ItemName>{item.facts.name}</ItemName>
             </ItemGroup>
             <ItemGroup>
-              <ItemJob>{item.job}</ItemJob>
+              <ItemJob>{textField(item, 'job')}</ItemJob>
             </ItemGroup>
             <ItemGroup>
-              <ItemContact>{item.contact}</ItemContact>
+              <ItemContact>{item.facts.contact}</ItemContact>
             </ItemGroup>
           </Item>
         ))}

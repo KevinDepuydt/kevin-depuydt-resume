@@ -6,7 +6,7 @@ import type { LegacyTranslations, SeedFile } from '../src/core/seed/fromTranslat
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (lang: string): LegacyTranslations =>
-  JSON.parse(readFileSync(resolve(root, `src/i18n/translations/${lang}.json`), 'utf8'));
+  JSON.parse(readFileSync(resolve(root, `scripts/legacy/${lang}.json`), 'utf8'));
 
 const { library, cv } = fromTranslations(read('fr'), read('en'));
 const seed: SeedFile = {

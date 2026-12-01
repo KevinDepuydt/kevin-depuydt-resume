@@ -1,32 +1,20 @@
 import i18n from 'i18next';
-import detector from 'i18next-browser-languagedetector';
-import { initReactI18next } from 'react-i18next';
 
+import enUi from './ui/en.json';
+import frUi from './ui/fr.json';
 
-import enTranslations from './translations/en.json';
-import frTranslations from './translations/fr.json';
-
-i18n
-  .use(detector)
-  .use(initReactI18next)
-  .init({
-    load: 'languageOnly',
-    resources: {
-      en: {
-        translation: enTranslations,
-      },
-      fr: {
-        translation: frTranslations,
-      },
-    },
-    supportedLngs: ['en', 'fr'],
-    fallbackLng: 'en',
-    react: {
-      useSuspense: false,
-    },
-    interpolation: {
-      escapeValue: false
-    }
-  });
+i18n.init({
+  resources: {
+    en: { translation: enUi },
+    fr: { translation: frUi },
+  },
+  lng: 'fr',
+  supportedLngs: ['en', 'fr'],
+  fallbackLng: 'fr',
+  initImmediate: false,
+  interpolation: {
+    escapeValue: false,
+  },
+});
 
 export default i18n;
