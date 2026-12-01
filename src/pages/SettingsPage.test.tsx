@@ -42,7 +42,7 @@ describe('SettingsPage', () => {
     render(<SettingsPage />);
     const input = screen.getByLabelText('Clé API Anthropic');
     expect(input).toHaveAttribute('type', 'password');
-    expect(screen.getByLabelText('Modèle')).toHaveValue('claude-sonnet-5-5');
+    expect(screen.getByLabelText('Modèle')).toHaveValue('claude-opus-5-5');
     userEvent.type(input, 'sk-test');
     userEvent.tab();
     await waitFor(async () => expect(await getSetting('anthropicApiKey')).toBe('sk-test'));

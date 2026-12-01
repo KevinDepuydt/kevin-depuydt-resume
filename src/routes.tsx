@@ -3,7 +3,7 @@ import AppShell from 'components/app-shell/AppShell';
 import CvListPage from 'pages/CvListPage';
 import ComposePage from 'pages/ComposePage';
 import LibraryPage from 'pages/LibraryPage';
-import PlaceholderPage from 'pages/PlaceholderPage';
+import OffersPage from 'pages/OffersPage';
 import PrintPage from 'pages/PrintPage';
 import SettingsPage from 'pages/SettingsPage';
 
@@ -15,7 +15,7 @@ export default function AppRoutes() {
         <Route index element={<CvListPage />} />
         <Route path="library" element={<LibraryPage />} />
         <Route path="cv/:id" element={<ComposePage />} />
-        <Route path="offers" element={<PlaceholderPage title="Offres" />} />
+        <Route path="offers" element={<OffersPage />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
     </Routes>

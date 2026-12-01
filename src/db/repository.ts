@@ -110,6 +110,11 @@ export async function saveOffer(offer: JobOffer): Promise<void> {
   await db.offers.put(offer);
 }
 
+/** Applies a partial change to an offer in one write, so concurrent edits to other fields are kept. */
+export async function updateOffer(id: string, changes: Partial<Omit<JobOffer, 'id'>>): Promise<void> {
+  await db.offers.update(id, changes);
+}
+
 export async function deleteOffer(id: string): Promise<void> {
   await db.transaction('rw', [db.offers, db.cvs], async () => {
     await db.offers.delete(id);

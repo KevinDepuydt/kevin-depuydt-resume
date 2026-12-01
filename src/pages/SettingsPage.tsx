@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { format } from 'date-fns';
+import { DEFAULT_MODEL } from 'core/ats/extract';
 import { ExchangeError } from 'core/exchange';
 import { exportAll, getSetting, importAll, setSetting } from 'db/repository';
 import { ErrorMessage, Field, Group, Section, SuccessMessage } from 'pages/SettingsPage.styled';
-
-const DEFAULT_MODEL = 'claude-sonnet-5-5';
 
 function downloadJson(filename: string, json: string) {
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
