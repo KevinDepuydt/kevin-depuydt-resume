@@ -1,4 +1,5 @@
 import axiomeLogoSrc from 'assets/logo-axiome-light.svg';
+import type { ThemeId } from 'core/model';
 
 const themeBase = {
   A4PageWidth: '210mm',
@@ -34,7 +35,7 @@ export const axiomeTheme: AppTheme = {
   logoSrc: axiomeLogoSrc,
 };
 
-export type ThemeId = 'default' | 'axiome';
+export type { ThemeId };
 
 export const themes: Record<ThemeId, AppTheme> = {
   default: defaultTheme,
