@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Blob as NodeBlob } from 'node:buffer';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newId } from 'core/ids';
 import { ExchangeError } from 'core/exchange';
 import type { Cv, Entry, JobOffer } from 'core/model';
@@ -31,6 +32,10 @@ beforeEach(async () => {
   await db.open();
 });
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe('repository', () => {
   it('seeds once', async () => {
     await ensureSeeded();
@@ -42,8 +47,11 @@ describe('repository', () => {
     await ensureSeeded();
     const [cv] = await listCvs();
     const target = cv.sections.find((s) => s.items.length > 0)!.items[0].entryId;
+    const othersBefore = cv.sections.flatMap((s) => s.items).filter((i) => i.entryId !== target);
+    expect(othersBefore.length).toBeGreaterThan(0);
     await deleteEntry(target);
     const after = (await getCv(cv.id))!;
+    expect(after.sections.flatMap((s) => s.items)).toEqual(othersBefore);
     expect(after.sections.flatMap((s) => s.items).some((i) => i.entryId === target)).toBe(false);
     expect((await getLibrary()).entries.some((e) => e.id === target)).toBe(false);
   });
@@ -81,7 +89,7 @@ describe('repository', () => {
       variants: [{ id: 'only', name: 'only', content: { fr: { label: 'a' }, en: { label: 'a' } } }],
     };
     await saveEntry(entry);
-    await expect(deleteVariant('e-one', 'only')).rejects.toThrow();
+    await expect(deleteVariant('e-one', 'only')).rejects.toThrow('Cannot delete the last variant of an entry');
     expect((await getLibrary()).entries.find((e) => e.id === 'e-one')!.variants).toHaveLength(1);
   });
 
@@ -103,6 +111,25 @@ describe('repository', () => {
     expect(copy.id).not.toBe(cv.id);
     expect(copy.name).toBe('Copy');
     expect(await listCvs()).toHaveLength(2);
+  });
+
+  it('stores the photo blob and keeps it through export/import', async () => {
+    // TEST-ENV LIMITATION: fake-indexeddb's structuredClone is Node's, so a jsdom Blob is stored as {}.
+    // Node's Blob survives; stub the global so that parse() (which does `new Blob`) also builds one.
+    vi.stubGlobal('Blob', NodeBlob);
+    const photo = new NodeBlob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' }) as unknown as Blob;
+    await ensureSeeded(photo);
+    const stored = (await getLibrary()).profile.photo!;
+    expect(stored.size).toBe(3);
+    expect(stored.type).toBe('image/jpeg');
+
+    const json = await exportAll();
+    await db.delete();
+    await db.open();
+    await importAll(json);
+    const restored = (await getLibrary()).profile.photo!;
+    expect(restored.size).toBe(3);
+    expect(restored.type).toBe('image/jpeg');
   });
 
   it('stores settings', async () => {
