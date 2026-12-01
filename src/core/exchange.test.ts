@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import seed from 'data/seed.json';
+import { ExchangeError, parse, serialize } from 'core/exchange';
+import type { Cv, JobOffer, Library } from 'core/model';
+
+const cv: Cv = {
+  id: 'cv1',
+  name: 'CV',
+  lang: 'fr',
+  theme: 'default',
+  template: 'two-columns',
+  showPhoto: true,
+  headlineVariantId: 'h1',
+  sections: [{ kind: 'skill', items: [{ entryId: 'e1', variantId: 'v1' }] }],
+  offerId: 'o1',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+const offer: JobOffer = {
+  id: 'o1',
+  title: 'Dev',
+  rawText: 'text',
+  lang: 'en',
+  criteria: [{ id: 'c1', label: 'React', synonyms: ['reactjs'], category: 'hardSkill', importance: 'required' }],
+};
+
+const makeData = () => {
+  const library: Library = {
+    profile: {
+      name: 'A',
+      photo: new Blob([new Uint8Array([0, 1, 2, 250, 255])], { type: 'image/png' }),
+      contact: { email: 'a@b.c', phone: '1', linkedin: 'l', github: 'g' },
+      headlines: [{ id: 'h1', name: 'n', content: { fr: { title: 't' }, en: { title: 'u' } } }],
+    },
+    entries: [
+      {
+        id: 'e1',
+        kind: 'skill',
+        facts: {},
+        variants: [{ id: 'v1', name: 'n', content: { fr: { text: 'a', list: ['x'] }, en: { text: 'b' } } }],
+      },
+    ],
+  };
+  return { library, cvs: [cv], offers: [offer] };
+};
+
+const asBytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
+
+describe('exchange', () => {
+  it('round-trips, photo included', async () => {
+    const x = makeData();
+    const y = await parse(await serialize(x));
+    expect(y.cvs).toEqual(x.cvs);
+    expect(y.offers).toEqual(x.offers);
+    expect(y.library.entries).toEqual(x.library.entries);
+    expect(y.library.profile.headlines).toEqual(x.library.profile.headlines);
+    const photo = y.library.profile.photo!;
+    expect(photo.size).toBe(x.library.profile.photo!.size);
+    expect(photo.type).toBe('image/png');
+    expect(await asBytes(photo)).toEqual(await asBytes(x.library.profile.photo!));
+  });
+
+  it('round-trips without photo', async () => {
+    const x = makeData();
+    delete x.library.profile.photo;
+    const y = await parse(await serialize(x));
+    expect(y.library.profile.photo).toBeUndefined();
+  });
+
+  it('rejects invalid json', async () => {
+    await expect(parse('{nope')).rejects.toThrow(ExchangeError);
+    await expect(parse('{nope')).rejects.toThrow('JSON invalide');
+  });
+
+  it('rejects unknown schemaVersion', async () => {
+    const json = JSON.stringify({ ...JSON.parse(await serialize(makeData())), schemaVersion: 2 });
+    await expect(parse(json)).rejects.toThrow(ExchangeError);
+    await expect(parse(json)).rejects.toThrow('version');
+  });
+
+  it('rejects a cv referencing an unknown lang', async () => {
+    const file = JSON.parse(await serialize(makeData()));
+    file.cvs[0].lang = 'de';
+    await expect(parse(JSON.stringify(file))).rejects.toThrow('cvs.0.lang');
+  });
+
+  it('accepts src/data/seed.json', async () => {
+    const y = await parse(JSON.stringify(seed));
+    expect(y.cvs.length).toBeGreaterThan(0);
+    expect(y.library.entries.length).toBeGreaterThan(0);
+  });
+});

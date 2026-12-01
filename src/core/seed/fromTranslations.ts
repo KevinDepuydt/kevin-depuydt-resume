@@ -1,3 +1,4 @@
+import type { ExchangeFile } from 'core/exchange';
 import type { Cv, Entry, EntryKind, Lang, Profile, TextFields, Variant } from 'core/model';
 
 export interface LegacyExperience {
@@ -44,14 +45,7 @@ export interface LegacyTranslations {
 
 export type SeedProfile = Omit<Profile, 'photo'>;
 
-export interface SeedFile {
-  schemaVersion: 1;
-  exportedAt: string;
-  profile: SeedProfile;
-  entries: Entry[];
-  cvs: Cv[];
-  offers: [];
-}
+export type SeedFile = ExchangeFile;
 
 export interface SeedResult {
   library: { profile: SeedProfile; entries: Entry[] };
