@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cv } from 'core/model';
 import { db } from 'db/db';
@@ -21,10 +21,18 @@ function buildCv(id: string, name: string, updatedAt: string): Cv {
   };
 }
 
+function OpenedCv() {
+  const { id } = useParams();
+  return <p>CV ouvert {id}</p>;
+}
+
 function renderPage() {
   return render(
     <MemoryRouter>
-      <CvListPage />
+      <Routes>
+        <Route index element={<CvListPage />} />
+        <Route path="/cv/:id" element={<OpenedCv />} />
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -69,5 +77,18 @@ describe('CvListPage', () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     await vi.waitFor(async () => expect(await listCvs()).toHaveLength(1));
     expect(screen.queryByText('Récent')).not.toBeInTheDocument();
+  });
+
+  it('"Nouveau CV" duplicates the most recent cv and opens it', async () => {
+    renderPage();
+    userEvent.click(await screen.findByRole('button', { name: 'Nouveau CV' }));
+    const created = await vi.waitFor(async () => {
+      const cv = (await listCvs()).find((c) => c.name === 'Nouveau CV');
+      expect(cv).toBeDefined();
+      return cv!;
+    });
+    expect(await screen.findByText(`CV ouvert ${created.id}`)).toBeInTheDocument();
+    const recent = (await listCvs()).find((c) => c.id === 'b')!;
+    expect(created.sections).toEqual(recent.sections);
   });
 });

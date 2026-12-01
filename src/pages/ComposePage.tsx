@@ -1,0 +1,86 @@
+import { useMemo } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import type { Cv, EntryKind } from 'core/model';
+import { resolveCv } from 'core/resolve';
+import { useCv, useLibrary, useOffers } from 'db/hooks';
+import { saveCv } from 'db/repository';
+import { getDeveloperActivityYears } from 'helpers/dates';
+import { moveSection } from 'pages/compose/compose';
+import CvSettingsBar from 'pages/compose/CvSettingsBar';
+import SectionPanel from 'pages/compose/SectionPanel';
+import { KIND_TABS } from 'pages/library/fields';
+import {
+  Controls,
+  Layout,
+  PreviewColumn,
+  PreviewFrame,
+  PreviewScaler,
+  Toolbar,
+} from 'pages/ComposePage.styled';
+import CvDocument from 'templates/CvDocument';
+
+const KIND_TITLES = Object.fromEntries(KIND_TABS.map(({ kind, label }) => [kind, label])) as Record<EntryKind, string>;
+
+/** Kinds in CV section order first (so ▲/▼ is reflected), then the remaining kinds in library order. */
+function panelKinds(cv: Cv): EntryKind[] {
+  const inCv = cv.sections.map((s) => s.kind);
+  return [...inCv, ...KIND_TABS.map((t) => t.kind).filter((k) => !inCv.includes(k))];
+}
+
+/** Composes a CV from the library with a live preview. */
+export default function ComposePage() {
+  const { id = '' } = useParams();
+  const cv = useCv(id);
+  const library = useLibrary();
+  const offers = useOffers();
+
+  const resolved = useMemo(
+    () => (cv && library ? resolveCv(cv, library, { years: getDeveloperActivityYears() }) : undefined),
+    [cv, library],
+  );
+
+  if (!cv || !library || !resolved) return <p>Chargement…</p>;
+
+  const save = (next: Cv) => saveCv(next);
+
+  return (
+    <Layout>
+      <Controls>
+        <Toolbar>
+          <h1>{cv.name}</h1>
+          <Link to={`/cv/${cv.id}/print`} target="_blank" rel="noopener">
+            Imprimer
+          </Link>
+        </Toolbar>
+        <CvSettingsBar cv={cv} library={library} offers={offers ?? []} onChange={save} />
+        {panelKinds(cv).map((kind) => {
+          const index = cv.sections.findIndex((s) => s.kind === kind);
+          const inCv = index !== -1;
+          return (
+            <SectionPanel
+              key={kind}
+              cv={cv}
+              kind={kind}
+              title={KIND_TITLES[kind]}
+              entries={library.entries.filter((e) => e.kind === kind)}
+              onChange={save}
+              onMoveUp={inCv && index > 0 ? () => save(moveSection(cv, index, index - 1)) : undefined}
+              onMoveDown={
+                inCv && index < cv.sections.length - 1 ? () => save(moveSection(cv, index, index + 1)) : undefined
+              }
+              showMoveButtons={inCv}
+            />
+          );
+        })}
+      </Controls>
+      <PreviewColumn>
+        <PreviewFrame aria-label="Aperçu">
+          <PreviewScaler>
+            <CvDocument cv={resolved} />
+          </PreviewScaler>
+        </PreviewFrame>
+        <aside data-ats-panel />
+      </PreviewColumn>
+    </Layout>
+  );
+}

@@ -1,19 +1,31 @@
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useCvs } from 'db/hooks';
 import { deleteCv, duplicateCv } from 'db/repository';
-import { Actions, List, Meta, Name, Row } from 'pages/CvListPage.styled';
+import { Actions, Header, List, Meta, Name, Row } from 'pages/CvListPage.styled';
 
 /** Lists every CV with its metadata and actions. */
 export default function CvListPage() {
   const cvs = useCvs();
+  const navigate = useNavigate();
 
   if (!cvs) return <p>Chargement…</p>;
 
+  // cvs is sorted by updatedAt desc, so the first one is the most recent.
+  const createCv = async () => {
+    const copy = await duplicateCv(cvs[0].id, 'Nouveau CV');
+    navigate(`/cv/${copy.id}`);
+  };
+
   return (
     <section>
-      <h1>Mes CV</h1>
+      <Header>
+        <h1>Mes CV</h1>
+        <button type="button" disabled={cvs.length === 0} onClick={createCv}>
+          Nouveau CV
+        </button>
+      </Header>
       <List>
         {cvs.map((cv) => (
           <Row key={cv.id}>

@@ -1,5 +1,12 @@
 import styled from 'styled-components';
 
+export const Header = styled.header`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+`;
+
 export const List = styled.ul`
   list-style: none;
   margin: 1rem 0 0;
