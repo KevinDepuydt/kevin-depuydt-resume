@@ -1,0 +1,58 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Entry } from 'core/model';
+import { db } from 'db/db';
+import EntryEditor from 'pages/library/EntryEditor';
+import { saveEntry } from 'db/repository';
+
+function Harness({ id }: { id: string }) {
+  const entry = useLiveQuery(() => db.entries.get(id), [id]);
+  return entry ? <EntryEditor entry={entry} /> : null;
+}
+
+const skill = (content: Entry['variants'][number]['content']): Entry => ({
+  id: 'e1',
+  kind: 'skill',
+  facts: {},
+  variants: [{ id: 'v1', name: 'par défaut', content }],
+});
+
+beforeEach(async () => {
+  await db.delete();
+  await db.open();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('EntryEditor', () => {
+  it('adds a variant by duplicating the current one', async () => {
+    await saveEntry(skill({ fr: { label: 'Réseaux' }, en: { label: 'Networks' } }));
+    render(<Harness id="e1" />);
+    userEvent.click(await screen.findByRole('button', { name: 'Dupliquer la variante' }));
+    await waitFor(async () => expect((await db.entries.get('e1'))!.variants).toHaveLength(2));
+    const [, copy] = (await db.entries.get('e1'))!.variants;
+    expect(copy.name).toBe('par défaut (copie)');
+    expect(copy.id).not.toBe('v1');
+    expect(copy.content).toEqual({ fr: { label: 'Réseaux' }, en: { label: 'Networks' } });
+    expect(await screen.findByLabelText('Nom de la variante')).toHaveValue('par défaut (copie)');
+  });
+
+  it('shows missing translation badge', async () => {
+    await saveEntry(skill({ fr: { label: 'Réseaux' }, en: {} }));
+    render(<Harness id="e1" />);
+    expect(await screen.findByText('Traduction manquante')).toBeInTheDocument();
+    userEvent.type(screen.getByLabelText('Libellé EN'), 'Networks');
+    userEvent.tab();
+    await waitFor(() => expect(screen.queryByText('Traduction manquante')).not.toBeInTheDocument());
+  });
+
+  it('cannot delete the last variant', async () => {
+    await saveEntry(skill({ fr: { label: 'a' }, en: { label: 'b' } }));
+    render(<Harness id="e1" />);
+    expect(await screen.findByRole('button', { name: 'Supprimer la variante' })).toBeDisabled();
+  });
+});
