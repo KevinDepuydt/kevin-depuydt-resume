@@ -26,3 +26,5 @@ yarn-error.log*
 
 # IDE
 .idea
+# vitest reporter output
+.vitest/
