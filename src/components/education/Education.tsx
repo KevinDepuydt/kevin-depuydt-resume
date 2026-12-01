@@ -12,9 +12,17 @@ import {
 } from 'components/education/Education.styled';
 
 
+interface EducationItem {
+  diploma: string;
+  diplomaDetails: string;
+  date: string;
+  school: string;
+  location: string;
+}
+
 export default function Education() {
   const { t } = useTranslation();
-  const items = t('education.list', { returnObjects: true }) ?? [];
+  const items = (t('education.list', { returnObjects: true }) as unknown as EducationItem[] | undefined) ?? [];
   return (
     <Container>
       <SectionHeader>{t('education.title')}</SectionHeader>

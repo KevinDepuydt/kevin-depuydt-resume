@@ -1,7 +1,7 @@
 import styled from 'styled-components';
 
 
-export const Image = styled.div`
+export const Image = styled.div<{ src: string }>`
   background: #fff url("${({ src }) => src}") no-repeat;
   background-size: cover;
   width: ${({ theme }) => theme.profilePhotoWidth};

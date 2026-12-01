@@ -1,12 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 
-export default function LanguageSelector({ onChange }) {
+interface LanguageSelectorProps {
+  onChange: (language: string) => void;
+}
+
+export default function LanguageSelector({ onChange }: LanguageSelectorProps) {
   const { i18n } = useTranslation();
   const [language, setLanguage] = useState(i18n.resolvedLanguage);
 
-  const handleChange = async (e) => {
+  const handleChange = async (e: ChangeEvent<HTMLSelectElement>) => {
     const { value: selectedLanguage } = e.target;
     setLanguage(selectedLanguage);
     i18n.changeLanguage(selectedLanguage);

@@ -1,10 +1,10 @@
 import { ThemeProvider } from 'styled-components';
 import Wrapper from 'components/wrapper/Wrapper';
-import { defaultTheme } from './styling/theme';
+import { AppTheme, defaultTheme } from 'styling/theme';
 import { GlobalStyles } from 'styling/global-styles';
 import LanguageSelector from 'components/language-selector/LanguageSelector';
 import { useState } from 'react';
-import ThemeSelector from './components/theme-selector/ThemeSelector';
+import ThemeSelector from 'components/theme-selector/ThemeSelector';
 
 
 /**
@@ -13,7 +13,7 @@ import ThemeSelector from './components/theme-selector/ThemeSelector';
  * - a toolbar with language selector and a download button
  */
 export default function App() {
-  const [theme, setTheme] = useState(defaultTheme);
+  const [theme, setTheme] = useState<AppTheme>(defaultTheme);
 
   function handleLanguageChange() {
     window.location.reload();

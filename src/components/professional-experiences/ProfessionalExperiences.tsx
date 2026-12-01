@@ -14,9 +14,22 @@ import {
 } from 'components/professional-experiences/ProfessionalExperiences.styled';
 
 
+interface ExperienceItem {
+  show: boolean;
+  title: string;
+  company: string;
+  date: string;
+  type: string;
+  location: string;
+  technologies: string;
+  description?: string;
+  context?: string;
+  details: string[];
+}
+
 export default function ProfessionalExperiences() {
   const { t } = useTranslation();
-  const items = t('professional.experiences.list', { returnObjects: true }) ?? [];
+  const items = (t('professional.experiences.list', { returnObjects: true }) as unknown as ExperienceItem[] | undefined) ?? [];
   return (
     <Container>
       <SectionHeader>{t('professional.experiences.title')}</SectionHeader>

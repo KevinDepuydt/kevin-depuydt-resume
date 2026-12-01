@@ -10,7 +10,6 @@ i18n
   .use(detector)
   .use(initReactI18next)
   .init({
-    debug: true,
     load: 'languageOnly',
     resources: {
       en: {
@@ -20,10 +19,9 @@ i18n
         translation: frTranslations,
       },
     },
-    whitelist: ['en', 'fr'],
+    supportedLngs: ['en', 'fr'],
     fallbackLng: 'en',
     react: {
-      wait: true,
       useSuspense: false,
     },
     interpolation: {

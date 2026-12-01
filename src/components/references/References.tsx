@@ -9,12 +9,18 @@ import {
   ItemName,
   ItemJob,
   ItemContact
-} from './References.styled';
+} from 'components/references/References.styled';
 
+
+interface ReferenceItem {
+  name: string;
+  job: string;
+  contact: string;
+}
 
 export default function References() {
   const { t } = useTranslation();
-  const items = t('references.list', { returnObjects: true }) ?? [];
+  const items = (t('references.list', { returnObjects: true }) as unknown as ReferenceItem[] | undefined) ?? [];
   return (
     <Container>
       <SectionHeader>{t('references.title')}</SectionHeader>

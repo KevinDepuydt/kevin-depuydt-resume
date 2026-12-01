@@ -7,7 +7,7 @@ import { List, ListItem } from 'components/common/lists.styled';
 
 export default function SoftSkills() {
   const { t } = useTranslation();
-  const items = t('soft-skills.list', { returnObjects: true }) ?? [];
+  const items = (t('soft-skills.list', { returnObjects: true }) as unknown as string[] | undefined) ?? [];
   return (
     <Container>
       <SectionHeader>{t('soft-skills.title')}</SectionHeader>

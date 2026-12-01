@@ -20,7 +20,9 @@ export const defaultTheme = {
   darkBackgroundTextColor: 'rgba(255, 255, 255, 0.7)',
 };
 
-export const axiomeTheme = {
+export type AppTheme = typeof defaultTheme & { logoSrc?: string };
+
+export const axiomeTheme: AppTheme = {
   ...themeBase,
   primaryColor: '#ea690a', // '#e32521',
   secondaryColor: '#ea690a',
@@ -30,4 +32,11 @@ export const axiomeTheme = {
   darkBackgroundTitleColor: '#fff',
   darkBackgroundTextColor: 'rgba(255, 255, 255, 0.7)',
   logoSrc: axiomeLogoSrc,
+};
+
+export type ThemeId = 'default' | 'axiome';
+
+export const themes: Record<ThemeId, AppTheme> = {
+  default: defaultTheme,
+  axiome: axiomeTheme,
 };

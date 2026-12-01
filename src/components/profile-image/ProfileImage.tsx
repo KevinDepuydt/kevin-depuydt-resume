@@ -1,7 +1,7 @@
 import React from 'react';
 import { useTheme } from 'styled-components';
 import { Container } from 'components/common/containers.styled';
-import { Image, Logo } from './ProfileImage.styled';
+import { Image, Logo } from 'components/profile-image/ProfileImage.styled';
 
 import profilePhotoSrc from 'assets/photo-cv.jpg';
 

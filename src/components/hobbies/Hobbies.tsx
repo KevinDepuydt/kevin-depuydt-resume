@@ -7,7 +7,7 @@ import { List, ListItem } from 'components/common/lists.styled';
 
 export default function Hobbies() {
   const { t } = useTranslation();
-  const items = t('hobbies.list', { returnObjects: true }) ?? [];
+  const items = (t('hobbies.list', { returnObjects: true }) as unknown as string[] | undefined) ?? [];
   return (
     <Container>
       <SectionHeader>{t('hobbies.title')}</SectionHeader>
