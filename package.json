@@ -17,7 +17,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc -b --noEmit"
+    "typecheck": "tsc -b --noEmit",
+    "seed": "tsx scripts/build-seed.ts"
   },
   "type": "module",
   "devDependencies": {
@@ -29,6 +30,7 @@
     "@types/styled-components": "^5.1.36",
     "@vitejs/plugin-react": "^6.3.0",
     "jsdom": "^29.1.1",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^8.4.0",
     "vite-plugin-svgr": "^5.2.0",
