@@ -1,0 +1,73 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Cv } from 'core/model';
+import { db } from 'db/db';
+import { listCvs, saveCv } from 'db/repository';
+import CvListPage from 'pages/CvListPage';
+
+function buildCv(id: string, name: string, updatedAt: string): Cv {
+  return {
+    id,
+    name,
+    lang: 'fr',
+    theme: 'default',
+    template: 'two-columns',
+    showPhoto: false,
+    headlineVariantId: 'h',
+    sections: [],
+    updatedAt,
+  };
+}
+
+function renderPage() {
+  return render(
+    <MemoryRouter>
+      <CvListPage />
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(async () => {
+  await db.delete();
+  await db.open();
+  await saveCv(buildCv('a', 'Ancien', '2026-01-01T10:00:00.000Z'));
+  await saveCv(buildCv('b', 'Récent', '2026-06-01T10:00:00.000Z'));
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('CvListPage', () => {
+  it('lists cvs sorted by updatedAt desc', async () => {
+    renderPage();
+    const rows = await screen.findAllByRole('listitem');
+    expect(within(rows[0]).getByText('Récent')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('Ancien')).toBeInTheDocument();
+    expect(within(rows[0]).getByRole('link', { name: 'Imprimer' })).toHaveAttribute('href', '/cv/b/print');
+  });
+
+  it('duplicate creates "<nom> (copie)"', async () => {
+    renderPage();
+    const rows = await screen.findAllByRole('listitem');
+    userEvent.click(within(rows[0]).getByRole('button', { name: 'Dupliquer' }));
+    expect(await screen.findByText('Récent (copie)')).toBeInTheDocument();
+    expect((await listCvs()).map((cv) => cv.name)).toContain('Récent (copie)');
+  });
+
+  it('delete asks confirmation', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    renderPage();
+    const rows = await screen.findAllByRole('listitem');
+    userEvent.click(within(rows[0]).getByRole('button', { name: 'Supprimer' }));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(await listCvs()).toHaveLength(2);
+
+    userEvent.click(within(rows[0]).getByRole('button', { name: 'Supprimer' }));
+    expect(confirm).toHaveBeenCalledTimes(2);
+    await vi.waitFor(async () => expect(await listCvs()).toHaveLength(1));
+    expect(screen.queryByText('Récent')).not.toBeInTheDocument();
+  });
+});

@@ -1,9 +1,8 @@
-import { useEffect } from 'react';
-import { resolveCv } from 'core/resolve';
-import { useCvs, useLibrary } from 'db/hooks';
+import { useEffect, useState } from 'react';
+import { BrowserRouter } from 'react-router-dom';
 import { ensureSeeded } from 'db/repository';
-import { getDeveloperActivityYears } from 'helpers/dates';
-import CvDocument from 'templates/CvDocument';
+import AppRoutes from 'routes';
+import { GlobalStyles } from 'styling/global-styles';
 
 import profilePhotoSrc from 'assets/photo-cv.jpg';
 
@@ -17,22 +16,27 @@ async function loadPhoto(): Promise<Blob | undefined> {
   }
 }
 
-/**
- * App component seeds the local database on first launch,
- * then displays the most recently updated CV (routing comes later).
- */
+/** App component seeds the local database on first launch, then renders the routes. */
 export default function App() {
-  const library = useLibrary();
-  const cvs = useCvs();
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     loadPhoto()
       .then((photo) => ensureSeeded(photo))
-      .catch((error) => console.error('Failed to seed the database', error));
+      .catch((error) => console.error('Failed to seed the database', error))
+      .finally(() => setReady(true));
   }, []);
 
-  const cv = cvs?.[0];
-  if (!library || !cv) return null;
-
-  return <CvDocument cv={resolveCv(cv, library, { years: getDeveloperActivityYears() })} />;
+  return (
+    <>
+      <GlobalStyles />
+      {ready ? (
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      ) : (
+        <p>Chargement…</p>
+      )}
+    </>
+  );
 }

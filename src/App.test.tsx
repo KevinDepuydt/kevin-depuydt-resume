@@ -11,8 +11,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('renders the resume owner name', async () => {
+test('seeds the database and lists the cvs', async () => {
   render(<App />);
-  expect(await screen.findByText('Kevin Depuydt')).toBeInTheDocument();
-  expect(screen.getByText('Expérience professionnelle')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Mes CV' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Réglages' })).toBeInTheDocument();
+  expect(await screen.findAllByRole('listitem')).toHaveLength(1);
 });

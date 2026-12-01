@@ -2,7 +2,7 @@ import React from 'react';
 import { ThemeProvider } from 'styled-components';
 import i18n from 'i18n';
 import type { ResolvedCv } from 'core/resolve';
-import { GlobalStyles } from 'styling/global-styles';
+import { CvPrintStyles } from 'styling/cv-print-styles';
 import { themes } from 'styling/theme';
 import TwoColumns from 'templates/TwoColumns';
 import type { SectionTitles } from 'templates/sectionTitles';
@@ -31,7 +31,7 @@ export default function CvDocument({ cv }: CvDocumentProps) {
 
   return (
     <ThemeProvider theme={themes[cv.theme]}>
-      <GlobalStyles />
+      <CvPrintStyles />
       <Template cv={cv} titles={titles} />
     </ThemeProvider>
   );
