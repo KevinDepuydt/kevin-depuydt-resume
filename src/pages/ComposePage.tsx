@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import type { Cv, EntryKind } from 'core/model';
 import { resolveCv } from 'core/resolve';
@@ -33,6 +33,7 @@ export default function ComposePage() {
   const cv = useCv(id);
   const library = useLibrary();
   const offers = useOffers();
+  const [overflows, setOverflows] = useState(false);
 
   const resolved = useMemo(
     () => (cv && library ? resolveCv(cv, library, { years: getDeveloperActivityYears() }) : undefined),
@@ -76,9 +77,10 @@ export default function ComposePage() {
       <PreviewColumn>
         <PreviewFrame aria-label="Aperçu">
           <PreviewScaler>
-            <CvDocument cv={resolved} />
+            <CvDocument cv={resolved} onOverflowChange={setOverflows} />
           </PreviewScaler>
         </PreviewFrame>
+        {overflows && <p role="status">Le CV dépasse une page</p>}
         <aside data-ats-panel />
       </PreviewColumn>
     </Layout>

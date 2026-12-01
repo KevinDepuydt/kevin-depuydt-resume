@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import React, { type ReactNode, type Ref } from 'react';
 import type { EntryKind } from 'core/model';
 import type { ResolvedCv, ResolvedSection } from 'core/resolve';
 import Contact from 'components/contact/Contact';
@@ -32,9 +32,10 @@ const LEFT_KINDS: EntryKind[] = ['skill', 'softSkill', 'language', 'hobby'];
 interface TwoColumnsProps {
   cv: ResolvedCv;
   titles: SectionTitles;
+  containerRef?: Ref<HTMLDivElement>;
 }
 
-export default function TwoColumns({ cv, titles }: TwoColumnsProps) {
+export default function TwoColumns({ cv, titles, containerRef }: TwoColumnsProps) {
   const renderSection = (section: ResolvedSection, index: number) => {
     const Section = SECTION_COMPONENTS[section.kind];
     return <Section key={`${section.kind}-${index}`} title={titles[section.kind]} items={section.items} />;
@@ -43,7 +44,7 @@ export default function TwoColumns({ cv, titles }: TwoColumnsProps) {
   const right = cv.sections.filter((s) => !LEFT_KINDS.includes(s.kind));
 
   return (
-    <MainContainer>
+    <MainContainer ref={containerRef}>
       <LeftContainer>
         <ProfileImage photo={cv.showPhoto ? cv.photo : undefined} />
         <Contact title={titles.contact} contact={cv.contact} />
