@@ -34,8 +34,10 @@ export interface AtsReport {
   suggestions: Suggestion[];
 }
 
-const creditFor = (zones: Zone[]): number => {
-  if (zones.includes('headline') || zones.includes('experience')) return CREDITS.strong;
+/** Experiences give strong credit; the headline does too, but only for job-title criteria. */
+const creditFor = (zones: Zone[], criterion: AtsCriterion): number => {
+  if (zones.includes('experience')) return CREDITS.strong;
+  if (zones.includes('headline') && criterion.category === 'title') return CREDITS.strong;
   return zones.length > 0 ? CREDITS.weak : 0;
 };
 
@@ -57,7 +59,7 @@ export function scoreCv(input: {
 
   const results: CriterionResult[] = criteria.map((criterion) => {
     const zones = findCriterion(sections, criterion);
-    return { criterion, zones, credit: creditFor(zones) };
+    return { criterion, zones, credit: creditFor(zones, criterion) };
   });
 
   const totalWeight = results.reduce((sum, r) => sum + WEIGHTS[r.criterion.importance], 0);

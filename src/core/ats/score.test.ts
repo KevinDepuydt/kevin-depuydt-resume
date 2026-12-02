@@ -154,4 +154,18 @@ describe('scoreCv', () => {
     const report = scoreCv({ cv: c, library: lib, offer: offer([crit('k8s', 'Kubernetes', 'required')]), vars: {} });
     expect(report.suggestions.map((s) => s.variantId)).toEqual(['v3']);
   });
+
+  it('gives weak credit to a non-title criterion found only in the headline', () => {
+    const c = cv({ sections: [] });
+    const report = scoreCv({ cv: c, library: library(), offer: offer([crit('dev', 'Developer', 'required')]), vars: {} });
+    expect(report.results[0].zones).toEqual(['headline']);
+    expect(report.results[0].credit).toBe(0.6);
+  });
+
+  it('gives strong credit to a title criterion found only in the headline', () => {
+    const c = cv({ sections: [] });
+    const title: AtsCriterion = { ...crit('dev', 'Developer', 'required'), category: 'title' };
+    const report = scoreCv({ cv: c, library: library(), offer: offer([title]), vars: {} });
+    expect(report.results[0].credit).toBe(1);
+  });
 });
