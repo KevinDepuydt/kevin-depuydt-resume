@@ -7,8 +7,9 @@ export function useLibrary(): Library | undefined {
   return useLiveQuery(async () => ((await db.profile.count()) > 0 ? getLibrary() : undefined), []);
 }
 
-export function useCv(id: string): Cv | undefined {
-  return useLiveQuery(() => db.cvs.get(id), [id]);
+/** The CV, `null` when it does not exist, `undefined` while loading. */
+export function useCv(id: string): Cv | null | undefined {
+  return useLiveQuery(() => db.cvs.get(id).then((cv) => cv ?? null), [id]);
 }
 
 export function useCvs(): Cv[] | undefined {
@@ -19,6 +20,7 @@ export function useOffers(): JobOffer[] | undefined {
   return useLiveQuery(() => db.offers.toArray(), []);
 }
 
-export function useOffer(id: string): JobOffer | undefined {
-  return useLiveQuery(() => db.offers.get(id), [id]);
+/** The offer, `null` when it does not exist, `undefined` while loading. */
+export function useOffer(id: string): JobOffer | null | undefined {
+  return useLiveQuery(() => db.offers.get(id).then((offer) => offer ?? null), [id]);
 }

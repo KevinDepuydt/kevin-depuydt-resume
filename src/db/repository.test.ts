@@ -192,6 +192,45 @@ describe('repository', () => {
     expect(stored.criteria).toEqual([criterion]);
   });
 
+  it('deleteEntry, deleteVariant and deleteOffer bump updatedAt on the cvs they modify', async () => {
+    const old = '2020-01-01T00:00:00.000Z';
+    await saveEntry({
+      id: 'e',
+      kind: 'skill',
+      facts: {},
+      variants: [
+        { id: 'v1', name: 'one', content: { fr: {}, en: {} } },
+        { id: 'v2', name: 'two', content: { fr: {}, en: {} } },
+      ],
+    });
+    await saveOffer({ id: 'o', title: 't', rawText: '' });
+    const base: Cv = {
+      id: 'c',
+      name: 'c',
+      lang: 'fr',
+      theme: 'default',
+      template: 'one-column',
+      showPhoto: false,
+      headlineVariantId: '',
+      sections: [{ kind: 'skill', items: [{ entryId: 'e', variantId: 'v2' }] }],
+      offerId: 'o',
+      updatedAt: old,
+    };
+    const untouched: Cv = { ...base, id: 'u', sections: [], offerId: undefined };
+    const reset = () => db.cvs.bulkPut([base, untouched]);
+
+    await reset();
+    await deleteVariant('e', 'v2');
+    expect((await db.cvs.get('c'))!.updatedAt > old).toBe(true);
+    await reset();
+    await deleteOffer('o');
+    expect((await db.cvs.get('c'))!.updatedAt > old).toBe(true);
+    await reset();
+    await deleteEntry('e');
+    expect((await db.cvs.get('c'))!.updatedAt > old).toBe(true);
+    expect((await db.cvs.get('u'))!.updatedAt).toBe(old);
+  });
+
   it('stores settings', async () => {
     expect(await getSetting('k')).toBeUndefined();
     await setSetting('k', 'v');

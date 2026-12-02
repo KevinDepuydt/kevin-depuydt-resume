@@ -1,5 +1,6 @@
 import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { newId } from 'core/ids';
 import { useCvs, useLibrary } from 'db/hooks';
@@ -10,6 +11,7 @@ import { Actions, Header, List, Meta, Name, Row } from 'pages/CvListPage.styled'
 export default function CvListPage() {
   const cvs = useCvs();
   const library = useLibrary();
+  const [error, setError] = useState<string>();
   const navigate = useNavigate();
 
   if (!cvs) return <p>Chargement…</p>;
@@ -40,10 +42,11 @@ export default function CvListPage() {
     <section>
       <Header>
         <h1>Mes CV</h1>
-        <button type="button" disabled={cvs.length === 0 && !library} onClick={createCv}>
+        <button type="button" disabled={cvs.length === 0 && !library} onClick={() => createCv().catch(() => setError('Échec de la création du CV'))}>
           Nouveau CV
         </button>
       </Header>
+      {error && <p role="alert">{error}</p>}
       <List>
         {cvs.map((cv) => (
           <Row key={cv.id}>
@@ -54,13 +57,19 @@ export default function CvListPage() {
             <Actions>
               <Link to={`/cv/${cv.id}`}>Ouvrir</Link>
               <Link to={`/cv/${cv.id}/print`}>Imprimer</Link>
-              <button type="button" onClick={() => duplicateCv(cv.id, `${cv.name} (copie)`)}>
+              <button
+                type="button"
+                onClick={() =>
+                  duplicateCv(cv.id, `${cv.name} (copie)`).catch(() => setError('Échec de la duplication du CV'))
+                }
+              >
                 Dupliquer
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  if (window.confirm(`Supprimer « ${cv.name} » ?`)) deleteCv(cv.id);
+                  if (!window.confirm(`Supprimer « ${cv.name} » ?`)) return;
+                  deleteCv(cv.id).catch(() => setError('Échec de la suppression du CV'));
                 }}
               >
                 Supprimer

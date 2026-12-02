@@ -111,4 +111,28 @@ describe('AtsPanel', () => {
     expect(screen.getByText('Aucun critère extrait pour cette offre.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: "Voir l'offre" })).toHaveAttribute('href', '/offers');
   });
+
+  it('renders nothing while the offer loads and a message when it is missing', () => {
+    const { container, rerender } = render(
+      <MemoryRouter>
+        <AtsPanel cv={cv} library={library} offer={undefined} overflowsOnePage={false} onChange={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(container).toBeEmptyDOMElement();
+    rerender(
+      <MemoryRouter>
+        <AtsPanel cv={cv} library={library} offer={null} overflowsOnePage={false} onChange={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Offre introuvable')).toBeInTheDocument();
+  });
+
+  it('labels a partially found criterion without repeating the zones', () => {
+    render(
+      <MemoryRouter>
+        <AtsPanel cv={cv} library={library} offer={offer([crit('az', 'Azure', 'preferred')])} overflowsOnePage={false} onChange={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('souhaité · en compétences seulement')).toBeInTheDocument();
+  });
 });

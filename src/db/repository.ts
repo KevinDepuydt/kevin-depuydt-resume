@@ -62,6 +62,7 @@ export async function deleteEntry(id: string): Promise<void> {
       await db.cvs.put({
         ...cv,
         sections: cv.sections.map((s) => ({ ...s, items: s.items.filter((i) => i.entryId !== id) })),
+        updatedAt: new Date().toISOString(),
       });
     }
   });
@@ -87,6 +88,7 @@ export async function deleteVariant(entryId: string, variantId: string): Promise
             i.entryId === entryId && i.variantId === variantId ? { ...i, variantId: fallback } : i,
           ),
         })),
+        updatedAt: new Date().toISOString(),
       });
     }
   });
@@ -162,7 +164,7 @@ export async function deleteOffer(id: string): Promise<void> {
     const linked = await db.cvs.filter((cv) => cv.offerId === id).toArray();
     for (const cv of linked) {
       const { offerId: _offerId, ...rest } = cv;
-      await db.cvs.put(rest);
+      await db.cvs.put({ ...rest, updatedAt: new Date().toISOString() });
     }
   });
 }

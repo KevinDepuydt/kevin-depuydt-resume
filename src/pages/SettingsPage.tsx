@@ -22,15 +22,42 @@ export default function SettingsPage() {
   const [model, setModel] = useState(DEFAULT_MODEL);
   const [error, setError] = useState<string>();
   const [success, setSuccess] = useState<string>();
+  const [loaded, setLoaded] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  // Last values read from or written to the db, and fields the user typed in before loading finished.
+  const stored = useRef({ apiKey: '', model: DEFAULT_MODEL });
+  const touched = useRef({ apiKey: false, model: false });
 
   useEffect(() => {
-    getSetting<string>('anthropicApiKey').then((value) => value && setApiKey(value));
-    getSetting<string>('anthropicModel').then((value) => value && setModel(value));
+    let active = true;
+    Promise.all([getSetting<string>('anthropicApiKey'), getSetting<string>('anthropicModel')])
+      .then(([storedKey, storedModel]) => {
+        if (!active) return;
+        stored.current = { apiKey: storedKey ?? '', model: storedModel || DEFAULT_MODEL };
+        if (!touched.current.apiKey) setApiKey(stored.current.apiKey);
+        if (!touched.current.model) setModel(stored.current.model);
+        setLoaded(true);
+      })
+      .catch(() => active && setError('Impossible de lire les réglages'));
+    return () => {
+      active = false;
+    };
   }, []);
 
+  const saveOnBlur = (field: 'apiKey' | 'model', key: string, value: string) => {
+    if (!loaded || value === stored.current[field]) return;
+    stored.current = { ...stored.current, [field]: value };
+    setSetting(key, value);
+  };
+
   const handleExport = async () => {
-    downloadJson(`cv-factory-${format(new Date(), 'yyyy-MM-dd')}.json`, await exportAll());
+    setError(undefined);
+    setSuccess(undefined);
+    try {
+      downloadJson(`cv-factory-${format(new Date(), 'yyyy-MM-dd')}.json`, await exportAll());
+    } catch {
+      setError('Échec de l’export');
+    }
   };
 
   const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -49,7 +76,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <Section>
+    <Section aria-busy={!loaded}>
       <h1>Réglages</h1>
       <Field>
         Clé API Anthropic
@@ -57,8 +84,11 @@ export default function SettingsPage() {
           type="password"
           value={apiKey}
           autoComplete="off"
-          onChange={(e) => setApiKey(e.target.value)}
-          onBlur={() => setSetting('anthropicApiKey', apiKey)}
+          onChange={(e) => {
+            touched.current.apiKey = true;
+            setApiKey(e.target.value);
+          }}
+          onBlur={() => saveOnBlur('apiKey', 'anthropicApiKey', apiKey)}
         />
       </Field>
       <Field>
@@ -66,8 +96,11 @@ export default function SettingsPage() {
         <input
           type="text"
           value={model}
-          onChange={(e) => setModel(e.target.value)}
-          onBlur={() => setSetting('anthropicModel', model)}
+          onChange={(e) => {
+            touched.current.model = true;
+            setModel(e.target.value);
+          }}
+          onBlur={() => saveOnBlur('model', 'anthropicModel', model)}
         />
       </Field>
       <Group>

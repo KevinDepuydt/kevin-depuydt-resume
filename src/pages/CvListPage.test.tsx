@@ -122,4 +122,13 @@ describe('CvListPage', () => {
     });
     expect(await screen.findByText(`CV ouvert ${created.id}`)).toBeInTheDocument();
   });
+
+  it('shows an alert when deleting fails', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(db.cvs, 'delete').mockRejectedValue(new Error('boom'));
+    renderPage();
+    const rows = await screen.findAllByRole('listitem');
+    userEvent.click(within(rows[0]).getByRole('button', { name: 'Supprimer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Échec de la suppression du CV');
+  });
 });

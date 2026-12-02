@@ -12,7 +12,8 @@ import { Meta, Panel, Score, SubScore, SuggestionButton, Suggestions } from 'pag
 interface AtsPanelProps {
   cv: Cv;
   library: Library;
-  offer: JobOffer | undefined;
+  /** `undefined` while loading, `null` when the linked offer no longer exists. */
+  offer: JobOffer | null | undefined;
   overflowsOnePage: boolean;
   /** Receives a mutator applied to the latest stored CV. */
   onChange: (fn: (cv: Cv) => Cv) => void;
@@ -42,8 +43,8 @@ function sortResults(results: CriterionResult[]): CriterionResult[] {
 
 function statusText(result: CriterionResult): string {
   if (result.credit === 0) return 'manquant';
-  const zones = result.zones.map((z) => ZONE_LABELS[z]).join(', ');
-  return result.credit < 1 ? `${zones} (en compétences seulement)` : zones;
+  if (result.credit < 1) return 'en compétences seulement';
+  return result.zones.map((z) => ZONE_LABELS[z]).join(', ');
 }
 
 /** ATS score of the CV against its linked offer, with actionable suggestions. */
@@ -57,6 +58,16 @@ export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChang
         : undefined,
     [cv, library, offer, overflowsOnePage, hasCriteria],
   );
+
+  if (offer === undefined) return null;
+  if (offer === null) {
+    return (
+      <Panel>
+        <p>Offre introuvable</p>
+        <Link to="/offers">Voir les offres</Link>
+      </Panel>
+    );
+  }
 
   if (!report) {
     return (

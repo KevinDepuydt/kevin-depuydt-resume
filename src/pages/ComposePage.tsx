@@ -8,6 +8,7 @@ import { getDeveloperActivityYears } from 'helpers/dates';
 import AtsPanel from 'pages/ats/AtsPanel';
 import { moveSection } from 'pages/compose/compose';
 import CvSettingsBar from 'pages/compose/CvSettingsBar';
+import CvNotFound from 'pages/CvNotFound';
 import SectionPanel from 'pages/compose/SectionPanel';
 import { KIND_TABS } from 'pages/library/fields';
 import {
@@ -42,6 +43,7 @@ export default function ComposePage() {
     [cv, library],
   );
 
+  if (cv === null) return <CvNotFound />;
   if (!cv || !library || !resolved) return <p>Chargement…</p>;
 
   const save = (fn: (current: Cv) => Cv) => updateCv(cv.id, fn);
@@ -60,6 +62,16 @@ export default function ComposePage() {
             Imprimer
           </Link>
         </Toolbar>
+        {resolved.warnings.length > 0 && (
+          <section aria-labelledby="missing-translations">
+            <h2 id="missing-translations">Traductions manquantes</h2>
+            <ul aria-labelledby="missing-translations">
+              {resolved.warnings.map((warning, index) => (
+                <li key={index}>{warning}</li>
+              ))}
+            </ul>
+          </section>
+        )}
         <CvSettingsBar cv={cv} library={library} offers={offers ?? []} onChange={save} />
         {panelKinds(cv).map((kind) => {
           const index = cv.sections.findIndex((s) => s.kind === kind);

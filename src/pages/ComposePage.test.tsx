@@ -26,9 +26,9 @@ const cv: Cv = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-function renderPage() {
+function renderPage(path = '/cv/cv1') {
   return render(
-    <MemoryRouter initialEntries={['/cv/cv1']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/cv/:id" element={<ComposePage />} />
       </Routes>
@@ -83,5 +83,18 @@ describe('ComposePage', () => {
       expect(stored.name).toBe('CV renommé');
       expect(stored.sections[0].items.map((i) => i.entryId)).toEqual(['s1', 's2']);
     });
+  });
+
+  it('shows a not-found message for an unknown cv', async () => {
+    renderPage('/cv/nope');
+    expect(await screen.findByText('CV introuvable')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Retour à la liste' })).toHaveAttribute('href', '/');
+  });
+
+  it('lists missing translations', async () => {
+    await saveCv({ ...cv, lang: 'en' });
+    renderPage();
+    const list = await screen.findByRole('list', { name: 'Traductions manquantes' });
+    expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(0);
   });
 });

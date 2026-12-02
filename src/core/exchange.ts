@@ -37,7 +37,7 @@ const entry = z.object({
   id: z.string(),
   kind: entryKind,
   facts: z.record(z.string(), z.string()),
-  variants: z.array(variant),
+  variants: z.array(variant).min(1),
   tags: z.array(z.string()).optional(),
 });
 
@@ -50,7 +50,7 @@ const profile = z.object({
     linkedin: z.string(),
     github: z.string(),
   }),
-  headlines: z.array(variant),
+  headlines: z.array(variant).min(1),
 });
 
 const cv = z.object({

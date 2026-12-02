@@ -89,4 +89,14 @@ describe('exchange', () => {
     expect(y.cvs.length).toBeGreaterThan(0);
     expect(y.library.entries.length).toBeGreaterThan(0);
   });
+
+  it('rejects an entry without variants and a profile without headlines', async () => {
+    const noVariants = makeData();
+    noVariants.library.entries[0].variants = [];
+    await expect(parse(await serialize(noVariants))).rejects.toThrow(/entries\.0\.variants/);
+
+    const noHeadlines = makeData();
+    noHeadlines.library.profile.headlines = [];
+    await expect(parse(await serialize(noHeadlines))).rejects.toThrow(/profile\.headlines/);
+  });
 });

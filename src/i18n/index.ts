@@ -1,7 +1,7 @@
 import i18n from 'i18next';
 
-import enUi from './ui/en.json';
-import frUi from './ui/fr.json';
+import enUi from 'i18n/ui/en.json';
+import frUi from 'i18n/ui/fr.json';
 
 i18n.init({
   resources: {

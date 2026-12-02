@@ -19,7 +19,7 @@ interface CvDocumentProps {
 /** Renders a resolved CV with its theme, template and section titles in the CV language. */
 export default function CvDocument({ cv, onOverflowChange }: CvDocumentProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const overflows = usePageOverflow(containerRef);
+  const overflows = usePageOverflow(containerRef, cv);
   useEffect(() => {
     onOverflowChange?.(overflows);
   }, [overflows, onOverflowChange]);

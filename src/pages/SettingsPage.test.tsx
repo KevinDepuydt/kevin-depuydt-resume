@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cv } from 'core/model';
 import { db } from 'db/db';
-import { getSetting, listCvs, saveCv } from 'db/repository';
+import { getSetting, listCvs, saveCv, setSetting } from 'db/repository';
 import SettingsPage from 'pages/SettingsPage';
 
 const cv: Cv = {
@@ -39,12 +39,46 @@ describe('SettingsPage', () => {
   });
 
   it('saves the api key on blur and uses a password input', async () => {
-    render(<SettingsPage />);
+    const { container } = render(<SettingsPage />);
+    await waitFor(() => expect(container.firstElementChild).toHaveAttribute('aria-busy', 'false'));
     const input = screen.getByLabelText('Clé API Anthropic');
     expect(input).toHaveAttribute('type', 'password');
     expect(screen.getByLabelText('Modèle')).toHaveValue('claude-opus-5-5');
     userEvent.type(input, 'sk-test');
     userEvent.tab();
     await waitFor(async () => expect(await getSetting('anthropicApiKey')).toBe('sk-test'));
+  });
+
+  it('does not overwrite typed input with a slow load nor save an unchanged value', async () => {
+    await setSetting('anthropicApiKey', 'stored-key');
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const table = db.settings;
+    const realGet = table.get.bind(table) as (key: string) => ReturnType<typeof table.get>;
+    const get = vi.spyOn(table, 'get').mockImplementation((async (key: string) => {
+      await gate;
+      return realGet(key);
+    }) as unknown as typeof table.get);
+    const put = vi.spyOn(table, 'put');
+    render(<SettingsPage />);
+    userEvent.click(screen.getByLabelText('Modèle'));
+    userEvent.tab();
+    expect(put).not.toHaveBeenCalled();
+
+    const input = screen.getByLabelText('Clé API Anthropic');
+    userEvent.type(input, 'typed');
+    release();
+    await waitFor(() => expect(get).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 20));
+    expect(input).toHaveValue('typed');
+  });
+
+  it('shows an error when the export fails', async () => {
+    // No profile in the db: exportAll() rejects.
+    render(<SettingsPage />);
+    userEvent.click(screen.getByRole('button', { name: 'Exporter' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Échec de l’export');
   });
 });
