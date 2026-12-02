@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useParams } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cv } from 'core/model';
 import { db } from 'db/db';
-import { listCvs, saveCv } from 'db/repository';
+import { listCvs, saveCv, saveProfile } from 'db/repository';
 import CvListPage from 'pages/CvListPage';
 
 function buildCv(id: string, name: string, updatedAt: string): Cv {
@@ -90,5 +90,36 @@ describe('CvListPage', () => {
     expect(await screen.findByText(`CV ouvert ${created.id}`)).toBeInTheDocument();
     const recent = (await listCvs()).find((c) => c.id === 'b')!;
     expect(created.sections).toEqual(recent.sections);
+  });
+
+  it('"Nouveau CV" creates a blank cv when none is left', async () => {
+    await db.cvs.clear();
+    await saveProfile({
+      name: 'N',
+      contact: { email: '', phone: '', linkedin: '', github: '' },
+      headlines: [
+        { id: 'h1', name: 'a', content: { fr: {}, en: {} } },
+        { id: 'h2', name: 'b', content: { fr: {}, en: {} } },
+      ],
+    });
+    renderPage();
+    const button = await screen.findByRole('button', { name: 'Nouveau CV' });
+    await vi.waitFor(() => expect(button).toBeEnabled());
+    userEvent.click(button);
+    const created = await vi.waitFor(async () => {
+      const [cv] = await listCvs();
+      expect(cv).toBeDefined();
+      return cv;
+    });
+    expect(created).toMatchObject({
+      name: 'Nouveau CV',
+      lang: 'fr',
+      theme: 'default',
+      template: 'one-column',
+      showPhoto: true,
+      headlineVariantId: 'h1',
+      sections: [],
+    });
+    expect(await screen.findByText(`CV ouvert ${created.id}`)).toBeInTheDocument();
   });
 });
