@@ -43,8 +43,10 @@ function sortResults(results: CriterionResult[]): CriterionResult[] {
 
 function statusText(result: CriterionResult): string {
   if (result.credit === 0) return 'manquant';
-  if (result.credit < 1) return 'en compétences seulement';
-  return result.zones.map((z) => ZONE_LABELS[z]).join(', ');
+  const zones = result.zones.map((z) => ZONE_LABELS[z]).join(', ');
+  // Partial credit comes from any zone other than experiences (skills, other, or the headline for non-title criteria).
+  if (result.credit < 1) return `crédit partiel (${zones})`;
+  return zones;
 }
 
 /** ATS score of the CV against its linked offer, with actionable suggestions. */

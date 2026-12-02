@@ -127,12 +127,12 @@ describe('AtsPanel', () => {
     expect(screen.getByText('Offre introuvable')).toBeInTheDocument();
   });
 
-  it('labels a partially found criterion without repeating the zones', () => {
+  it('labels a partially found criterion with partial credit and its zones', () => {
     render(
       <MemoryRouter>
         <AtsPanel cv={cv} library={library} offer={offer([crit('az', 'Azure', 'preferred')])} overflowsOnePage={false} onChange={vi.fn()} />
       </MemoryRouter>,
     );
-    expect(screen.getByText('souhaité · en compétences seulement')).toBeInTheDocument();
+    expect(screen.getByText('souhaité · crédit partiel (compétences)')).toBeInTheDocument();
   });
 });
