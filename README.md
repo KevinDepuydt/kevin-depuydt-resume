@@ -10,6 +10,8 @@ Use browser print feature (cmd+p) to print or save the resume as PDF.
 
 The resume content is stored in the browser (IndexedDB). On first launch the database is filled from `src/data/seed.json`, which is generated from `scripts/legacy/{en,fr}.json` by `npm run seed`.
 
+**Data safety:** the data only exists in this browser. Export it regularly from the settings page (« Exporter ») and keep the JSON file; « Importer » restores it. Clearing site data deletes everything.
+
 ## Features
 
 - Library of entries (experiences, skills, education…) with several FR/EN text variants.
