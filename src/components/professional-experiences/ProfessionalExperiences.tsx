@@ -12,6 +12,7 @@ import {
   ItemTechnologies,
   ItemSecondaryText,
 } from 'components/professional-experiences/ProfessionalExperiences.styled';
+import { visibleTextFields } from 'core/visibleText';
 import { listField, textField } from 'helpers/fields';
 
 
@@ -19,7 +20,8 @@ export default function ProfessionalExperiences({ title, items }: SectionProps) 
   return (
     <Container>
       <SectionHeader>{title}</SectionHeader>
-      {items.map((item, index) => {
+      {items.map((resolved, index) => {
+        const item = { ...resolved, text: visibleTextFields('experience', resolved.text) };
         const description = textField(item, 'description');
         const context = textField(item, 'context');
         return (

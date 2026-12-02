@@ -1,5 +1,6 @@
 import React, { useEffect, useState, type Ref } from 'react';
 import type { ResolvedCv, ResolvedItem, ResolvedSection } from 'core/resolve';
+import { visibleTextFields } from 'core/visibleText';
 import { listField, textField } from 'helpers/fields';
 import { Header, Page, Subtle } from 'templates/OneColumn.styled';
 import type { SectionTitles } from 'templates/sectionTitles';
@@ -25,7 +26,8 @@ function usePhotoUrl(photo?: Blob): string | undefined {
   return url;
 }
 
-function Experience({ item }: { item: ResolvedItem }) {
+function Experience({ item: resolved }: { item: ResolvedItem }) {
+  const item = { ...resolved, text: visibleTextFields('experience', resolved.text) };
   const description = textField(item, 'description');
   const context = textField(item, 'context');
   const details = listField(item, 'details');

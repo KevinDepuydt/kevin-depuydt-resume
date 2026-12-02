@@ -1,7 +1,8 @@
-import type { AtsCriterion, Cv, JobOffer, Library, Variant } from 'core/model';
+import type { AtsCriterion, Cv, Entry, JobOffer, Library, Variant } from 'core/model';
 import { resolveCv } from 'core/resolve';
 import { cvToSections, findCriterion, matchesTerm } from 'core/ats/text';
 import type { Zone } from 'core/ats/text';
+import { visibleTextFields } from 'core/visibleText';
 
 export const WEIGHTS = { required: 3, preferred: 1 } as const;
 export const CREDITS = { strong: 1, weak: 0.6 } as const;
@@ -38,8 +39,8 @@ const creditFor = (zones: Zone[]): number => {
   return zones.length > 0 ? CREDITS.weak : 0;
 };
 
-const variantText = (variant: Variant, lang: Cv['lang'], facts: Record<string, string>): string =>
-  [...Object.values(variant.content[lang] ?? {}), ...Object.values(facts)]
+const variantText = (entry: Entry, variant: Variant, lang: Cv['lang']): string =>
+  [...Object.values(visibleTextFields(entry.kind, variant.content[lang] ?? {})), ...Object.values(entry.facts)]
     .map((v) => (Array.isArray(v) ? v.join('\n') : v))
     .join('\n');
 
@@ -87,7 +88,7 @@ export function scoreCv(input: {
     for (const entry of library.entries) {
       for (const variant of entry.variants) {
         if (displayed.get(entry.id) === variant.id) continue;
-        const text = variantText(variant, cv.lang, entry.facts);
+        const text = variantText(entry, variant, cv.lang);
         if (!terms.some((term) => matchesTerm(text, term))) continue;
         suggestions.push({
           criterionId: criterion.id,

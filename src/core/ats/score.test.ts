@@ -120,4 +120,38 @@ describe('scoreCv', () => {
       { criterionId: 'gql', entryId: 'exp2', variantId: 'v1', alreadySelected: false },
     ]);
   });
+
+  it('does not score text that the template hides (details when a description is set)', () => {
+    const lib = library();
+    lib.entries = [
+      {
+        id: 'e',
+        kind: 'experience',
+        facts: {},
+        variants: [variant('v', { title: 'Dev', description: 'Built apps', context: 'Kubernetes', details: ['Kubernetes'] })],
+      },
+    ];
+    const c = cv({ sections: [{ kind: 'experience', items: [{ entryId: 'e', variantId: 'v' }] }] });
+    const report = scoreCv({ cv: c, library: lib, offer: offer([crit('k8s', 'Kubernetes', 'required')]), vars: {} });
+    expect(report.results[0].credit).toBe(0);
+  });
+
+  it('does not suggest a variant whose match is only in hidden text', () => {
+    const lib = library();
+    lib.entries = [
+      {
+        id: 'e',
+        kind: 'experience',
+        facts: {},
+        variants: [
+          variant('v1', { title: 'Dev', description: 'Built apps' }),
+          variant('v2', { title: 'Dev', description: 'Built tools', details: ['Kubernetes'] }),
+          variant('v3', { title: 'Dev', details: ['Kubernetes'] }),
+        ],
+      },
+    ];
+    const c = cv({ sections: [{ kind: 'experience', items: [{ entryId: 'e', variantId: 'v1' }] }] });
+    const report = scoreCv({ cv: c, library: lib, offer: offer([crit('k8s', 'Kubernetes', 'required')]), vars: {} });
+    expect(report.suggestions.map((s) => s.variantId)).toEqual(['v3']);
+  });
 });

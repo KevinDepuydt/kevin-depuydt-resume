@@ -1,5 +1,6 @@
 import type { AtsCriterion, EntryKind } from 'core/model';
 import type { ResolvedCv, ResolvedSection } from 'core/resolve';
+import { visibleTextFields } from 'core/visibleText';
 
 export type Zone = 'headline' | 'experience' | 'skills' | 'other';
 
@@ -44,7 +45,7 @@ export function cvToSections(cv: ResolvedCv): CvTextSection[] {
   ];
   for (const section of readingOrder(cv)) {
     for (const item of section.items) {
-      const values = [...Object.values(item.text), ...Object.values(item.facts)].map((v) =>
+      const values = [...Object.values(visibleTextFields(section.kind, item.text)), ...Object.values(item.facts)].map((v) =>
         Array.isArray(v) ? v.join('\n') : v,
       );
       result.push({
