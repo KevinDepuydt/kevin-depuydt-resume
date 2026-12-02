@@ -14,7 +14,8 @@ interface AtsPanelProps {
   library: Library;
   offer: JobOffer | undefined;
   overflowsOnePage: boolean;
-  onChange: (cv: Cv) => void;
+  /** Receives a mutator applied to the latest stored CV. */
+  onChange: (fn: (cv: Cv) => Cv) => void;
 }
 
 const ZONE_LABELS: Record<Zone, string> = {
@@ -71,10 +72,11 @@ export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChang
   const apply = (suggestion: Suggestion) => {
     const entry = entryById.get(suggestion.entryId);
     if (!entry) return;
-    const withEntry = suggestion.alreadySelected
-      ? cv
-      : toggleItem(cv, entry.kind, entry.id, suggestion.variantId);
-    onChange(setVariant(withEntry, entry.id, suggestion.variantId));
+    onChange((current) => {
+      const selected = current.sections.some((s) => s.items.some((i) => i.entryId === entry.id));
+      const withEntry = selected ? current : toggleItem(current, entry.kind, entry.id, suggestion.variantId);
+      return setVariant(withEntry, entry.id, suggestion.variantId);
+    });
   };
 
   const suggestionText = (suggestion: Suggestion): string | undefined => {

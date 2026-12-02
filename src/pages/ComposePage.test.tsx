@@ -70,4 +70,18 @@ describe('ComposePage', () => {
       expect((await db.cvs.get('cv1'))!.sections[0].items.map((i) => i.entryId)).toEqual(['s1', 's2']),
     );
   });
+
+  it('renaming then checking an entry keeps both changes', async () => {
+    renderPage();
+    const name = await screen.findByRole('textbox', { name: 'Nom' });
+    userEvent.clear(name);
+    userEvent.type(name, 'CV renommé');
+    userEvent.click(screen.getByRole('checkbox', { name: 'Réseaux' }));
+
+    await waitFor(async () => {
+      const stored = (await db.cvs.get('cv1'))!;
+      expect(stored.name).toBe('CV renommé');
+      expect(stored.sections[0].items.map((i) => i.entryId)).toEqual(['s1', 's2']);
+    });
+  });
 });

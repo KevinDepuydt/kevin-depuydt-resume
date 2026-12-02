@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import type { Cv, EntryKind } from 'core/model';
 import { resolveCv } from 'core/resolve';
 import { useCv, useLibrary, useOffer, useOffers } from 'db/hooks';
-import { saveCv } from 'db/repository';
+import { updateCv } from 'db/repository';
 import { getDeveloperActivityYears } from 'helpers/dates';
 import AtsPanel from 'pages/ats/AtsPanel';
 import { moveSection } from 'pages/compose/compose';
@@ -44,7 +44,12 @@ export default function ComposePage() {
 
   if (!cv || !library || !resolved) return <p>Chargement…</p>;
 
-  const save = (next: Cv) => saveCv(next);
+  const save = (fn: (current: Cv) => Cv) => updateCv(cv.id, fn);
+  const moveTo = (kind: EntryKind, delta: number) =>
+    save((current) => {
+      const from = current.sections.findIndex((s) => s.kind === kind);
+      return from === -1 ? current : moveSection(current, from, from + delta);
+    });
 
   return (
     <Layout>
@@ -67,9 +72,9 @@ export default function ComposePage() {
               title={KIND_TITLES[kind]}
               entries={library.entries.filter((e) => e.kind === kind)}
               onChange={save}
-              onMoveUp={inCv && index > 0 ? () => save(moveSection(cv, index, index - 1)) : undefined}
+              onMoveUp={inCv && index > 0 ? () => moveTo(kind, -1) : undefined}
               onMoveDown={
-                inCv && index < cv.sections.length - 1 ? () => save(moveSection(cv, index, index + 1)) : undefined
+                inCv && index < cv.sections.length - 1 ? () => moveTo(kind, 1) : undefined
               }
               showMoveButtons={inCv}
             />

@@ -30,8 +30,27 @@ export async function saveProfile(profile: Profile): Promise<void> {
   await db.profile.put({ ...profile, id: PROFILE_ID });
 }
 
+/** Reads the profile, applies `fn` and writes the result in one transaction, so concurrent edits are kept. */
+export async function updateProfile(fn: (profile: Profile) => Profile): Promise<void> {
+  await db.transaction('rw', db.profile, async () => {
+    const row = await db.profile.get(PROFILE_ID);
+    if (!row) throw new Error('Library not initialised: call ensureSeeded() first');
+    const { id: _id, ...profile } = row;
+    await db.profile.put({ ...fn(profile), id: PROFILE_ID });
+  });
+}
+
 export async function saveEntry(entry: Entry): Promise<void> {
   await db.entries.put(entry);
+}
+
+/** Reads the entry, applies `fn` and writes the result in one transaction, so concurrent edits are kept. */
+export async function updateEntry(id: string, fn: (entry: Entry) => Entry): Promise<void> {
+  await db.transaction('rw', db.entries, async () => {
+    const entry = await db.entries.get(id);
+    if (!entry) throw new Error(`Entry not found: ${id}`);
+    await db.entries.put({ ...fn(entry), id });
+  });
 }
 
 export async function deleteEntry(id: string): Promise<void> {
@@ -85,6 +104,15 @@ export async function saveCv(cv: Cv): Promise<void> {
   await db.cvs.put({ ...cv, updatedAt: new Date().toISOString() });
 }
 
+/** Reads the CV, applies `fn` and writes the result (with a new updatedAt) in one transaction. */
+export async function updateCv(id: string, fn: (cv: Cv) => Cv): Promise<void> {
+  await db.transaction('rw', db.cvs, async () => {
+    const cv = await db.cvs.get(id);
+    if (!cv) throw new Error(`CV not found: ${id}`);
+    await db.cvs.put({ ...fn(cv), id, updatedAt: new Date().toISOString() });
+  });
+}
+
 export async function duplicateCv(id: string, name: string): Promise<Cv> {
   const source = await db.cvs.get(id);
   if (!source) throw new Error(`CV not found: ${id}`);
@@ -113,6 +141,19 @@ export async function saveOffer(offer: JobOffer): Promise<void> {
 /** Applies a partial change to an offer in one write, so concurrent edits to other fields are kept. */
 export async function updateOffer(id: string, changes: Partial<Omit<JobOffer, 'id'>>): Promise<void> {
   await db.offers.update(id, changes);
+}
+
+/** Reads the offer, applies `fn` and writes the result in one transaction, so concurrent edits are kept. */
+export async function modifyOffer(id: string, fn: (offer: JobOffer) => JobOffer): Promise<void> {
+  await db.transaction('rw', db.offers, async () => {
+    const offer = await db.offers.get(id);
+    if (!offer) throw new Error(`Offer not found: ${id}`);
+    await db.offers.put({ ...fn(offer), id });
+  });
+}
+
+export function getOffer(id: string): Promise<JobOffer | undefined> {
+  return db.offers.get(id);
 }
 
 export async function deleteOffer(id: string): Promise<void> {

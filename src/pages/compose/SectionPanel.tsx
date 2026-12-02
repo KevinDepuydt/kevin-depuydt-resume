@@ -7,7 +7,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import type { Cv, CvItem, Entry, EntryKind, Lang } from 'core/model';
-import { saveEntry } from 'db/repository';
+import { updateEntry } from 'db/repository';
 import { moveItem, setVariant, toggleItem } from 'pages/compose/compose';
 import {
   DragHandle,
@@ -79,7 +79,7 @@ function EntryRow({ entry, item, lang, onToggle, onVariant, dragHandle, rowProps
           Modifier le texte
         </button>
       </ItemLine>
-      {editing && variantId && <VariantEditor entry={entry} variantId={variantId} onChange={saveEntry} />}
+      {editing && variantId && <VariantEditor entry={entry} variantId={variantId} onChange={(fn) => updateEntry(entry.id, fn)} />}
     </ItemRow>
   );
 }
@@ -110,7 +110,8 @@ interface SectionPanelProps {
   kind: EntryKind;
   title: string;
   entries: Entry[];
-  onChange: (cv: Cv) => void;
+  /** Receives a mutator applied to the latest stored CV. */
+  onChange: (fn: (cv: Cv) => Cv) => void;
   /** Section ▲/▼ buttons are shown only for kinds present in the CV; a missing handler disables the button. */
   showMoveButtons: boolean;
   onMoveUp?: () => void;
@@ -133,14 +134,17 @@ export default function SectionPanel({ cv, kind, title, entries, onChange, showM
   });
   const unselected = entries.filter((e) => !items.some((i) => i.entryId === e.id));
 
-  const toggle = (entry: Entry) => onChange(toggleItem(cv, kind, entry.id, entry.variants[0]?.id ?? ''));
-  const changeVariant = (entry: Entry, variantId: string) => onChange(setVariant(cv, entry.id, variantId));
+  const toggle = (entry: Entry) => onChange((c) => toggleItem(c, kind, entry.id, entry.variants[0]?.id ?? ''));
+  const changeVariant = (entry: Entry, variantId: string) => onChange((c) => setVariant(c, entry.id, variantId));
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
-    const from = items.findIndex((i) => i.entryId === active.id);
-    const to = items.findIndex((i) => i.entryId === over.id);
-    onChange(moveItem(cv, kind, from, to));
+    onChange((c) => {
+      const current = c.sections.find((s) => s.kind === kind)?.items ?? [];
+      const from = current.findIndex((i) => i.entryId === active.id);
+      const to = current.findIndex((i) => i.entryId === over.id);
+      return moveItem(c, kind, from, to);
+    });
   };
 
   const headingId = `section-${kind}`;

@@ -19,7 +19,8 @@ const IMPORTANCE_LABELS: Record<AtsCriterion['importance'], string> = {
 
 interface CriteriaEditorProps {
   criteria: AtsCriterion[];
-  onChange: (criteria: AtsCriterion[]) => void;
+  /** Receives a mutator applied to the latest stored criteria. */
+  onChange: (fn: (criteria: AtsCriterion[]) => AtsCriterion[]) => void;
 }
 
 function parseSynonyms(value: string): string[] {
@@ -32,10 +33,13 @@ function parseSynonyms(value: string): string[] {
 /** Edits the ATS criteria of an offer; every change is committed through onChange. */
 export default function CriteriaEditor({ criteria, onChange }: CriteriaEditorProps) {
   const update = (id: string, changes: Partial<AtsCriterion>) =>
-    onChange(criteria.map((c) => (c.id === id ? { ...c, ...changes } : c)));
+    onChange((current) => current.map((c) => (c.id === id ? { ...c, ...changes } : c)));
 
   const add = () =>
-    onChange([...criteria, { id: newId(), label: '', synonyms: [], category: 'hardSkill', importance: 'preferred' }]);
+    onChange((current) => [
+      ...current,
+      { id: newId(), label: '', synonyms: [], category: 'hardSkill', importance: 'preferred' },
+    ]);
 
   return (
     <div>
@@ -84,7 +88,7 @@ export default function CriteriaEditor({ criteria, onChange }: CriteriaEditorPro
             <button
               type="button"
               aria-label={`Supprimer le critère ${index + 1}`}
-              onClick={() => onChange(criteria.filter((c) => c.id !== criterion.id))}
+              onClick={() => onChange((current) => current.filter((c) => c.id !== criterion.id))}
             >
               Supprimer
             </button>

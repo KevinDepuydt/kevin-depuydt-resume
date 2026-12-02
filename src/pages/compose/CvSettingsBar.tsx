@@ -11,30 +11,38 @@ interface CvSettingsBarProps {
   cv: Cv;
   library: Library;
   offers: JobOffer[];
-  onChange: (cv: Cv) => void;
+  /** Receives a mutator applied to the latest stored CV. */
+  onChange: (fn: (cv: Cv) => Cv) => void;
 }
 
 /** CV-level settings: name, language, theme, template, photo, headline and linked offer. */
 export default function CvSettingsBar({ cv, library, offers, onChange }: CvSettingsBarProps) {
-  const setOffer = (offerId: string) => {
-    if (offerId !== NO_OFFER) return onChange({ ...cv, offerId });
-    const { offerId: _offerId, ...rest } = cv;
-    onChange(rest);
-  };
+  const setOffer = (offerId: string) =>
+    onChange((current) => {
+      if (offerId !== NO_OFFER) return { ...current, offerId };
+      const { offerId: _offerId, ...rest } = current;
+      return rest;
+    });
 
   return (
     <SettingsGrid>
-      <DraftField label="Nom" value={cv.name} onCommit={(name) => onChange({ ...cv, name })} />
+      <DraftField label="Nom" value={cv.name} onCommit={(name) => onChange((c) => ({ ...c, name }))} />
       <SettingField>
         Langue
-        <select value={cv.lang} onChange={(e) => onChange({ ...cv, lang: e.target.value as Lang })}>
+        <select value={cv.lang} onChange={(e) => {
+          const lang = e.target.value as Lang;
+          onChange((c) => ({ ...c, lang }));
+        }}>
           <option value="fr">FR</option>
           <option value="en">EN</option>
         </select>
       </SettingField>
       <SettingField>
         Thème
-        <select value={cv.theme} onChange={(e) => onChange({ ...cv, theme: e.target.value as ThemeId })}>
+        <select value={cv.theme} onChange={(e) => {
+          const theme = e.target.value as ThemeId;
+          onChange((c) => ({ ...c, theme }));
+        }}>
           {(Object.keys(themes) as ThemeId[]).map((id) => (
             <option key={id} value={id}>
               {THEME_LABELS[id]}
@@ -44,7 +52,10 @@ export default function CvSettingsBar({ cv, library, offers, onChange }: CvSetti
       </SettingField>
       <SettingField>
         Gabarit
-        <select value={cv.template} onChange={(e) => onChange({ ...cv, template: e.target.value as TemplateId })}>
+        <select value={cv.template} onChange={(e) => {
+          const template = e.target.value as TemplateId;
+          onChange((c) => ({ ...c, template }));
+        }}>
           {(Object.keys(TEMPLATE_LABELS) as TemplateId[]).map((id) => (
             <option key={id} value={id}>
               {TEMPLATE_LABELS[id]}
@@ -54,7 +65,10 @@ export default function CvSettingsBar({ cv, library, offers, onChange }: CvSetti
       </SettingField>
       <SettingField>
         Accroche
-        <select value={cv.headlineVariantId} onChange={(e) => onChange({ ...cv, headlineVariantId: e.target.value })}>
+        <select value={cv.headlineVariantId} onChange={(e) => {
+          const headlineVariantId = e.target.value;
+          onChange((c) => ({ ...c, headlineVariantId }));
+        }}>
           {library.profile.headlines.map((h) => (
             <option key={h.id} value={h.id}>
               {h.name}
@@ -77,7 +91,10 @@ export default function CvSettingsBar({ cv, library, offers, onChange }: CvSetti
         <input
           type="checkbox"
           checked={cv.showPhoto}
-          onChange={(e) => onChange({ ...cv, showPhoto: e.target.checked })}
+          onChange={(e) => {
+            const showPhoto = e.target.checked;
+            onChange((c) => ({ ...c, showPhoto }));
+          }}
         />
         Photo
       </CheckboxField>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { newId } from 'core/ids';
 import type { Contact, Profile, Variant } from 'core/model';
-import { saveProfile } from 'db/repository';
+import { updateProfile } from 'db/repository';
 import DraftField from 'pages/library/DraftField';
 import { HEADLINE_FIELDS, hasMissingTranslation } from 'pages/library/fields';
 import LocalizedFields from 'pages/library/LocalizedFields';
@@ -31,21 +31,22 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
 
   const headlines = profile.headlines;
   const current = headlines.find((v) => v.id === selectedId) ?? headlines[0];
-  const setHeadlines = (next: Variant[]) => saveProfile({ ...profile, headlines: next });
+  const updateHeadlines = (fn: (headlines: Variant[]) => Variant[]) =>
+    updateProfile((p) => ({ ...p, headlines: fn(p.headlines) }));
   const addHeadline = async (variant: Variant) => {
-    await setHeadlines([...headlines, variant]);
+    await updateHeadlines((list) => [...list, variant]);
     setSelectedId(variant.id);
   };
 
   return (
     <Panel>
-      <DraftField label="Nom" value={profile.name} onCommit={(name) => saveProfile({ ...profile, name })} />
+      <DraftField label="Nom" value={profile.name} onCommit={(name) => updateProfile((p) => ({ ...p, name }))} />
       {CONTACT_FIELDS.map(({ key, label }) => (
         <DraftField
           key={key}
           label={label}
           value={profile.contact[key]}
-          onCommit={(value) => saveProfile({ ...profile, contact: { ...profile.contact, [key]: value } })}
+          onCommit={(value) => updateProfile((p) => ({ ...p, contact: { ...p.contact, [key]: value } }))}
         />
       ))}
       <div>
@@ -57,7 +58,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
             accept="image/*"
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) saveProfile({ ...profile, photo: file });
+              if (file) updateProfile((p) => ({ ...p, photo: file }));
             }}
           />
         </label>
@@ -74,18 +75,20 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
             onDuplicate={() =>
               addHeadline({ id: newId(), name: `${current.name} (copie)`, content: structuredClone(current.content) })
             }
-            onRename={(name) => setHeadlines(headlines.map((v) => (v.id === current.id ? { ...v, name } : v)))}
+            onRename={(name) => updateHeadlines((list) => list.map((v) => (v.id === current.id ? { ...v, name } : v)))}
             onDelete={() => {
               if (!window.confirm(`Supprimer l'accroche « ${current.name} » ?`)) return;
               const rest = headlines.filter((v) => v.id !== current.id);
-              setHeadlines(rest);
+              updateHeadlines((list) => list.filter((v) => v.id !== current.id));
               setSelectedId(rest[0].id);
             }}
           />
           <LocalizedFields
             fields={HEADLINE_FIELDS}
             content={current.content}
-            onChange={(content) => setHeadlines(headlines.map((v) => (v.id === current.id ? { ...v, content } : v)))}
+            onChange={(fn) =>
+              updateHeadlines((list) => list.map((v) => (v.id === current.id ? { ...v, content: fn(v.content) } : v)))
+            }
           />
         </>
       )}

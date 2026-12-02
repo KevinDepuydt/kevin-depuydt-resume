@@ -84,7 +84,7 @@ describe('AtsPanel', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Activer « API » de Dev — Acme' }));
     expect(onChange).toHaveBeenCalledTimes(1);
-    const next = onChange.mock.calls[0][0] as Cv;
+    const next = (onChange.mock.calls[0][0] as (c: Cv) => Cv)(cv);
     expect(next.sections[0].items[0]).toEqual({ entryId: 'exp1', variantId: 'v2' });
   });
 
@@ -98,7 +98,7 @@ describe('AtsPanel', () => {
       </MemoryRouter>,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Ajouter Dev — Acme (« API »)' }));
-    const next = onChange.mock.calls[0][0] as Cv;
+    const next = (onChange.mock.calls[0][0] as (c: Cv) => Cv)(withoutExp);
     expect(next.sections.find((s) => s.kind === 'experience')?.items).toEqual([{ entryId: 'exp1', variantId: 'v2' }]);
   });
 

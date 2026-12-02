@@ -6,7 +6,8 @@ import { Column, Columns } from 'pages/library/library.styled';
 interface LocalizedFieldsProps {
   fields: TextFieldDef[];
   content: Localized<TextFields>;
-  onChange: (content: Localized<TextFields>) => void;
+  /** Receives a mutator applied to the latest stored content. */
+  onChange: (fn: (content: Localized<TextFields>) => Localized<TextFields>) => void;
 }
 
 function toDisplay(value: string | string[] | undefined): string {
@@ -23,8 +24,10 @@ function fromDisplay(field: TextFieldDef, text: string): string | string[] {
 
 /** FR and EN columns for a set of text fields. */
 export default function LocalizedFields({ fields, content, onChange }: LocalizedFieldsProps) {
-  const update = (lang: Lang, field: TextFieldDef, text: string) =>
-    onChange({ ...content, [lang]: { ...content[lang], [field.key]: fromDisplay(field, text) } });
+  const update = (lang: Lang, field: TextFieldDef, text: string) => {
+    const value = fromDisplay(field, text);
+    onChange((current) => ({ ...current, [lang]: { ...current[lang], [field.key]: value } }));
+  };
 
   return (
     <Columns>

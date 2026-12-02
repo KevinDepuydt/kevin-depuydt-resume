@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { newId } from 'core/ids';
 import type { Entry, Variant } from 'core/model';
-import { deleteEntry, deleteVariant, saveEntry } from 'db/repository';
+import { deleteEntry, deleteVariant, updateEntry } from 'db/repository';
 import DraftField from 'pages/library/DraftField';
 import { ENTRY_FIELDS, hasMissingTranslation } from 'pages/library/fields';
 import { Panel } from 'pages/library/library.styled';
@@ -18,8 +18,10 @@ export default function EntryEditor({ entry, onDeleted }: EntryEditorProps) {
   const fields = ENTRY_FIELDS[entry.kind];
   const current = entry.variants.find((v) => v.id === selectedId) ?? entry.variants[0];
 
+  const update = (fn: (current: Entry) => Entry) => updateEntry(entry.id, fn);
+
   const addVariant = async (variant: Variant) => {
-    await saveEntry({ ...entry, variants: [...entry.variants, variant] });
+    await update((current) => ({ ...current, variants: [...current.variants, variant] }));
     setSelectedId(variant.id);
   };
 
@@ -42,7 +44,7 @@ export default function EntryEditor({ entry, onDeleted }: EntryEditorProps) {
           key={fact.key}
           label={fact.label}
           value={entry.facts[fact.key] ?? ''}
-          onCommit={(value) => saveEntry({ ...entry, facts: { ...entry.facts, [fact.key]: value } })}
+          onCommit={(value) => update((current) => ({ ...current, facts: { ...current.facts, [fact.key]: value } }))}
         />
       ))}
       <VariantBar
@@ -59,11 +61,14 @@ export default function EntryEditor({ entry, onDeleted }: EntryEditorProps) {
           })
         }
         onRename={(name) =>
-          saveEntry({ ...entry, variants: entry.variants.map((v) => (v.id === current.id ? { ...v, name } : v)) })
+          update((stored) => ({
+            ...stored,
+            variants: stored.variants.map((v) => (v.id === current.id ? { ...v, name } : v)),
+          }))
         }
         onDelete={handleDelete}
       />
-      <VariantEditor entry={entry} variantId={current.id} onChange={saveEntry} />
+      <VariantEditor entry={entry} variantId={current.id} onChange={update} />
       <div>
         <button type="button" onClick={handleDeleteEntry}>
           Supprimer l'entrée

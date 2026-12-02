@@ -2,7 +2,7 @@ import { Blob as NodeBlob } from 'node:buffer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { newId } from 'core/ids';
 import { ExchangeError } from 'core/exchange';
-import type { Cv, Entry, JobOffer } from 'core/model';
+import type { AtsCriterion, Cv, Entry, JobOffer } from 'core/model';
 import { db } from 'db/db';
 import {
   deleteEntry,
@@ -17,10 +17,14 @@ import {
   importAll,
   listCvs,
   listOffers,
+  modifyOffer,
   saveCv,
   saveEntry,
   saveOffer,
   setSetting,
+  updateCv,
+  updateEntry,
+  updateProfile,
 } from 'db/repository';
 
 async function snapshot() {
@@ -130,6 +134,62 @@ describe('repository', () => {
     const restored = (await getLibrary()).profile.photo!;
     expect(restored.size).toBe(3);
     expect(restored.type).toBe('image/jpeg');
+  });
+
+  it('updateCv applies sequential functional updates without losing any', async () => {
+    await ensureSeeded();
+    const [cv] = await listCvs();
+    await Promise.all([
+      updateCv(cv.id, (c) => ({ ...c, name: 'Renamed' })),
+      updateCv(cv.id, (c) => ({ ...c, showPhoto: !c.showPhoto })),
+    ]);
+    const after = (await getCv(cv.id))!;
+    expect(after.name).toBe('Renamed');
+    expect(after.showPhoto).toBe(!cv.showPhoto);
+    expect(after.updatedAt > cv.updatedAt).toBe(true);
+  });
+
+  it('updateEntry applies sequential functional updates without losing any', async () => {
+    await ensureSeeded();
+    await saveEntry({
+      id: 'e1',
+      kind: 'skill',
+      facts: {},
+      variants: [{ id: 'v1', name: 'one', content: { fr: { label: 'a' }, en: { label: 'a' } } }],
+    });
+    await Promise.all([
+      updateEntry('e1', (e) => ({ ...e, facts: { ...e.facts, level: 'expert' } })),
+      updateEntry('e1', (e) => ({
+        ...e,
+        variants: [...e.variants, { id: 'v2', name: 'two', content: { fr: {}, en: {} } }],
+      })),
+    ]);
+    const stored = (await getLibrary()).entries.find((e) => e.id === 'e1')!;
+    expect(stored.facts).toEqual({ level: 'expert' });
+    expect(stored.variants.map((v) => v.id)).toEqual(['v1', 'v2']);
+  });
+
+  it('updateProfile applies sequential functional updates without losing any', async () => {
+    await ensureSeeded();
+    await Promise.all([
+      updateProfile((p) => ({ ...p, name: 'New name' })),
+      updateProfile((p) => ({ ...p, contact: { ...p.contact, phone: '0600' } })),
+    ]);
+    const { profile } = await getLibrary();
+    expect(profile.name).toBe('New name');
+    expect(profile.contact.phone).toBe('0600');
+  });
+
+  it('modifyOffer applies sequential functional updates without losing any', async () => {
+    await saveOffer({ id: 'o1', title: 'Dev', rawText: 'text', criteria: [] });
+    const criterion: AtsCriterion = { id: 'c1', label: 'React', synonyms: [], category: 'hardSkill', importance: 'required' };
+    await Promise.all([
+      modifyOffer('o1', (o) => ({ ...o, criteria: [...(o.criteria ?? []), criterion] })),
+      modifyOffer('o1', (o) => ({ ...o, title: 'Lead dev' })),
+    ]);
+    const [stored] = await listOffers();
+    expect(stored.title).toBe('Lead dev');
+    expect(stored.criteria).toEqual([criterion]);
   });
 
   it('stores settings', async () => {

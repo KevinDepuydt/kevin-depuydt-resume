@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { extractCriteria, ExtractionError, type ExtractionErrorKind } from 'core/ats/extract';
 import type { JobOffer } from 'core/model';
-import { updateOffer } from 'db/repository';
+import { getOffer, modifyOffer, updateOffer } from 'db/repository';
 import DraftField from 'pages/library/DraftField';
 import { Panel, Row } from 'pages/library/library.styled';
 import CriteriaEditor from 'pages/offers/CriteriaEditor';
@@ -43,7 +43,9 @@ export default function OfferEditor({ offer, apiKey, model }: OfferEditorProps) 
     setLoading(true);
     setError(undefined);
     try {
-      const { lang, criteria } = await extractCriteria(offer.rawText, { apiKey, model });
+      // Re-read so a text edit committed on blur just before the click is used.
+      const latest = (await getOffer(offer.id)) ?? offer;
+      const { lang, criteria } = await extractCriteria(latest.rawText, { apiKey, model });
       await updateOffer(offer.id, { lang, criteria, extractedAt: new Date().toISOString() });
     } catch (e) {
       setError(errorMessage(e));
@@ -79,7 +81,10 @@ export default function OfferEditor({ offer, apiKey, model }: OfferEditorProps) 
       </Row>
       {error && <ErrorMessage role="alert">{error}</ErrorMessage>}
       {extracted && (
-        <CriteriaEditor criteria={offer.criteria!} onChange={(criteria) => updateOffer(offer.id, { criteria })} />
+        <CriteriaEditor
+          criteria={offer.criteria!}
+          onChange={(fn) => modifyOffer(offer.id, (o) => ({ ...o, criteria: fn(o.criteria ?? []) }))}
+        />
       )}
     </Panel>
   );

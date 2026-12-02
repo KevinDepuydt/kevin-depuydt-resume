@@ -5,7 +5,8 @@ import LocalizedFields from 'pages/library/LocalizedFields';
 interface VariantEditorProps {
   entry: Entry;
   variantId: string;
-  onChange: (entry: Entry) => void;
+  /** Receives a mutator applied to the latest stored entry. */
+  onChange: (fn: (entry: Entry) => Entry) => void;
 }
 
 /** Edits the FR and EN text of one variant; reports the updated entry on blur. */
@@ -17,11 +18,11 @@ export default function VariantEditor({ entry, variantId, onChange }: VariantEdi
     <LocalizedFields
       fields={ENTRY_FIELDS[entry.kind].text}
       content={variant.content}
-      onChange={(content) =>
-        onChange({
-          ...entry,
-          variants: entry.variants.map((v) => (v.id === variantId ? { ...v, content } : v)),
-        })
+      onChange={(fn) =>
+        onChange((current) => ({
+          ...current,
+          variants: current.variants.map((v) => (v.id === variantId ? { ...v, content: fn(v.content) } : v)),
+        }))
       }
     />
   );
