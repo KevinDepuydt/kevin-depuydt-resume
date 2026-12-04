@@ -1,4 +1,5 @@
-import { useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight, ChevronUp, GripVertical, Pencil } from 'lucide-react';
+import { useId, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -9,15 +10,13 @@ import {
 import type { Cv, CvItem, Entry, EntryKind, Lang } from 'core/model';
 import { updateEntry } from 'db/repository';
 import { moveItem, setVariant, toggleItem } from 'pages/compose/compose';
-import {
-  DragHandle,
-  ItemLine,
-  ItemList,
-  ItemRow,
-  Panel,
-  PanelHeader,
-  ToggleButton,
-} from 'pages/compose/compose.styled';
+import IconAction from 'components/page/IconAction';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { NativeSelect } from '@/components/ui/native-select';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import VariantEditor from 'pages/library/VariantEditor';
 
 /** Display label of an entry, read from the given variant in `lang` with fallback to the other language. */
@@ -58,29 +57,52 @@ function EntryRow({ entry, item, lang, onToggle, onVariant, dragHandle, rowProps
   const label = entryLabel(entry, item?.variantId, lang) || 'Sans titre';
   const variantId = item?.variantId ?? entry.variants[0]?.id;
 
+  const checkboxId = useId();
+
   return (
-    <ItemRow $selected={!!item} {...rowProps}>
-      <ItemLine>
+    <li {...rowProps} className={cn('rounded-md', !item && 'text-muted-foreground')}>
+      <div className="flex items-center gap-1.5 py-1">
         {dragHandle}
-        <label>
-          <input type="checkbox" checked={!!item} onChange={onToggle} />
-          {label}
-        </label>
+        <Checkbox id={checkboxId} checked={!!item} onCheckedChange={onToggle} />
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <label htmlFor={checkboxId} className="min-w-0 flex-1 cursor-pointer truncate text-sm">
+                {label}
+              </label>
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
         {item && entry.variants.length > 1 && (
-          <select aria-label={`Variante de ${label}`} value={item.variantId} onChange={(e) => onVariant(e.target.value)}>
-            {entry.variants.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </select>
+          <div className="w-[120px] shrink-0">
+            <NativeSelect
+              aria-label={`Variante de ${label}`}
+              className="h-7 pl-2 text-xs md:text-xs"
+              value={item.variantId}
+              onChange={(e) => onVariant(e.target.value)}
+            >
+              {entry.variants.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </div>
         )}
-        <button type="button" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>
-          Modifier le texte
-        </button>
-      </ItemLine>
-      {editing && variantId && <VariantEditor entry={entry} variantId={variantId} onChange={(fn) => updateEntry(entry.id, fn)} />}
-    </ItemRow>
+        <IconAction
+          label={`Modifier le texte de ${label}`}
+          icon={Pencil}
+          aria-expanded={editing}
+          onClick={() => setEditing((e) => !e)}
+        />
+      </div>
+      {editing && variantId && (
+        <div className="mb-1 rounded-md bg-muted/50 p-2">
+          <VariantEditor entry={entry} variantId={variantId} onChange={(fn) => updateEntry(entry.id, fn)} />
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -97,9 +119,15 @@ function SortableEntryRow(props: Omit<EntryRowProps, 'dragHandle' | 'rowProps'>)
       {...props}
       rowProps={{ ref: setNodeRef, style }}
       dragHandle={
-        <DragHandle type="button" aria-label="Déplacer" {...attributes} {...listeners}>
-          ⠿
-        </DragHandle>
+        <button
+          type="button"
+          aria-label="Déplacer"
+          className="cursor-grab touch-none text-muted-foreground"
+          {...attributes}
+          {...listeners}
+        >
+          <GripVertical className="size-4" />
+        </button>
       }
     />
   );
@@ -150,51 +178,51 @@ export default function SectionPanel({ cv, kind, title, entries, onChange, showM
   const headingId = `section-${kind}`;
 
   return (
-    <Panel aria-labelledby={headingId}>
-      <PanelHeader>
-        <h2 id={headingId}>
-          <ToggleButton type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            {open ? '▾' : '▸'} {title}
-          </ToggleButton>
-        </h2>
-        {showMoveButtons && (
-          <>
-            <button type="button" aria-label={`Monter la section ${title}`} disabled={!onMoveUp} onClick={onMoveUp}>
-              ▲
-            </button>
-            <button type="button" aria-label={`Descendre la section ${title}`} disabled={!onMoveDown} onClick={onMoveDown}>
-              ▼
-            </button>
-          </>
-        )}
-      </PanelHeader>
-      {open && (
-        <ItemList>
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-            <SortableContext items={selected.map(({ entry }) => entry.id)} strategy={verticalListSortingStrategy}>
-              {selected.map(({ entry, item }) => (
-                <SortableEntryRow
-                  key={entry.id}
-                  entry={entry}
-                  item={item}
-                  lang={cv.lang}
-                  onToggle={() => toggle(entry)}
-                  onVariant={(variantId) => changeVariant(entry, variantId)}
-                />
-              ))}
-            </SortableContext>
-          </DndContext>
-          {unselected.map((entry) => (
-            <EntryRow
-              key={entry.id}
-              entry={entry}
-              lang={cv.lang}
-              onToggle={() => toggle(entry)}
-              onVariant={(variantId) => changeVariant(entry, variantId)}
-            />
-          ))}
-        </ItemList>
-      )}
-    </Panel>
+    <Collapsible open={open} onOpenChange={setOpen} asChild>
+      <section aria-labelledby={headingId} className="rounded-lg border bg-card">
+        <div className="flex items-center gap-1 pr-1">
+          <h2 id={headingId} className="min-w-0 flex-1">
+            <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold">
+              <ChevronRight className={cn('size-4 shrink-0 transition-transform', open && 'rotate-90')} />
+              <span className="truncate">{title}</span>
+              <Badge variant="secondary">{`${selected.length}/${entries.length}`}</Badge>
+            </CollapsibleTrigger>
+          </h2>
+          {showMoveButtons && (
+            <>
+              <IconAction label={`Monter la section ${title}`} icon={ChevronUp} disabled={!onMoveUp} onClick={onMoveUp} />
+              <IconAction label={`Descendre la section ${title}`} icon={ChevronDown} disabled={!onMoveDown} onClick={onMoveDown} />
+            </>
+          )}
+        </div>
+        <CollapsibleContent>
+          <ul className="px-3 pb-2">
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+              <SortableContext items={selected.map(({ entry }) => entry.id)} strategy={verticalListSortingStrategy}>
+                {selected.map(({ entry, item }) => (
+                  <SortableEntryRow
+                    key={entry.id}
+                    entry={entry}
+                    item={item}
+                    lang={cv.lang}
+                    onToggle={() => toggle(entry)}
+                    onVariant={(variantId) => changeVariant(entry, variantId)}
+                  />
+                ))}
+              </SortableContext>
+            </DndContext>
+            {unselected.map((entry) => (
+              <EntryRow
+                key={entry.id}
+                entry={entry}
+                lang={cv.lang}
+                onToggle={() => toggle(entry)}
+                onVariant={(variantId) => changeVariant(entry, variantId)}
+              />
+            ))}
+          </ul>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }
