@@ -19,7 +19,7 @@ export interface ConfirmOptions {
   destructive?: boolean;
 }
 
-/** Promise-based replacement for window.confirm; render the returned `dialog` node once. */
+/** Promise-based confirmation dialog; render the returned `dialog` node once. */
 export default function useConfirm(): [confirm: (options: ConfirmOptions) => Promise<boolean>, dialog: ReactNode] {
   const [options, setOptions] = useState<ConfirmOptions | null>(null);
   const resolver = useRef<((value: boolean) => void) | null>(null);
