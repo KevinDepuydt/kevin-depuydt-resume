@@ -81,8 +81,9 @@ function Workspace({ cv, library, offers, offer }: WorkspaceProps) {
   };
 
   return (
-    <div className="-mx-6 -mb-6 grid h-[calc(100svh-4.25rem)] grid-cols-[360px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] border-t xl:grid-cols-[400px_minmax(0,1fr)_320px] xl:grid-rows-[minmax(0,1fr)]">
-      <div className="flex flex-col gap-3 overflow-y-auto border-r p-4 max-xl:row-span-2">
+    <div className="@container -mx-6 -mb-6 h-[calc(100svh-4.25rem)] border-t">
+    <div className="grid h-full grid-cols-[400px_minmax(0,1fr)] @min-[1150px]:grid-cols-[400px_minmax(0,1fr)_320px]">
+      <div className="flex flex-col gap-3 overflow-y-auto border-r p-4">
         <Collapsible open={settingsOpen} onOpenChange={setSettingsOpen} className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <h1 className="truncate text-lg font-semibold tracking-tight">{cv.name}</h1>
@@ -146,7 +147,8 @@ function Workspace({ cv, library, offers, offer }: WorkspaceProps) {
           );
         })}
       </div>
-      <div className="overflow-y-auto bg-muted/40 p-4">
+      <div className="overflow-y-auto bg-muted/40 @min-[1150px]:contents">
+      <div className="p-4 @min-[1150px]:overflow-y-auto @min-[1150px]:bg-muted/40">
         <div ref={previewAreaRef} className="mx-auto flex max-w-[794px] flex-col items-center gap-3">
           {overflows && (
             <p
@@ -171,7 +173,7 @@ function Workspace({ cv, library, offers, offer }: WorkspaceProps) {
       <aside
         data-ats-panel
         data-screen-only
-        className="overflow-y-auto border-l p-4 max-xl:col-start-2 max-xl:row-start-2 max-xl:max-h-[40svh] max-xl:border-t"
+        className="border-t bg-background p-4 @min-[1150px]:overflow-y-auto @min-[1150px]:border-t-0 @min-[1150px]:border-l"
       >
         {cv.offerId ? (
           <AtsPanel cv={cv} library={library} offer={offer} overflowsOnePage={overflows} onChange={save} />
@@ -194,6 +196,8 @@ function Workspace({ cv, library, offers, offer }: WorkspaceProps) {
           </Card>
         )}
       </aside>
+      </div>
+    </div>
     </div>
   );
 }
