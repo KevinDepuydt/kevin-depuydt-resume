@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { KeyRound, Loader2, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import useConfirm from 'components/confirm/useConfirm';
 import { extractCriteria, ExtractionError, type ExtractionErrorKind } from 'core/ats/extract';
 import type { JobOffer } from 'core/model';
 import { getOffer, modifyOffer, updateOffer } from 'db/repository';
 import DraftField from 'pages/library/DraftField';
-import { Panel, Row } from 'pages/library/library.styled';
 import CriteriaEditor from 'pages/offers/CriteriaEditor';
-import { ErrorMessage, Hint } from 'pages/offers/offers.styled';
 
 const ERROR_MESSAGES: Record<ExtractionErrorKind, string> = {
   auth: 'Clé API refusée',
@@ -31,13 +34,21 @@ function errorMessage(error: unknown): string {
 
 /** Edits an offer and extracts its ATS criteria with Claude. */
 export default function OfferEditor({ offer, apiKey, model }: OfferEditorProps) {
+  const [confirm, confirmDialog] = useConfirm();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const hasApiKey = apiKey.trim() !== '';
   const extracted = offer.criteria !== undefined;
 
   const extract = async () => {
-    if (offer.criteria?.length && !window.confirm('Ré-extraire les critères ? Les critères actuels seront écrasés.')) {
+    if (
+      offer.criteria?.length &&
+      !(await confirm({
+        title: 'Ré-extraire les critères ?',
+        description: 'Les critères actuels seront écrasés.',
+        confirmLabel: 'Ré-extraire',
+      }))
+    ) {
       return;
     }
     setLoading(true);
@@ -47,45 +58,74 @@ export default function OfferEditor({ offer, apiKey, model }: OfferEditorProps) 
       const latest = (await getOffer(offer.id)) ?? offer;
       const { lang, criteria } = await extractCriteria(latest.rawText, { apiKey, model });
       await updateOffer(offer.id, { lang, criteria, extractedAt: new Date().toISOString() });
+      toast.success('Critères extraits');
     } catch (e) {
       setError(errorMessage(e));
+      toast.error("Échec de l'extraction");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <Panel>
-      <DraftField label="Titre" value={offer.title} onCommit={(title) => updateOffer(offer.id, { title })} />
-      <DraftField
-        label="Entreprise"
-        value={offer.company ?? ''}
-        onCommit={(company) => updateOffer(offer.id, { company: company || undefined })}
-      />
-      <DraftField
-        label="Texte de l'offre"
-        multiline
-        value={offer.rawText}
-        onCommit={(rawText) => updateOffer(offer.id, { rawText })}
-      />
-      <Row>
-        <button type="button" disabled={!hasApiKey || loading || !offer.rawText.trim()} onClick={extract}>
-          {extracted ? 'Ré-extraire' : 'Extraire les critères'}
-        </button>
-        {loading && <span role="status">Extraction en cours…</span>}
-        {!hasApiKey && (
-          <Hint>
-            Ajoutez une clé API dans <Link to="/settings">Réglages</Link>.
-          </Hint>
-        )}
-      </Row>
-      {error && <ErrorMessage role="alert">{error}</ErrorMessage>}
-      {extracted && (
-        <CriteriaEditor
-          criteria={offer.criteria!}
-          onChange={(fn) => modifyOffer(offer.id, (o) => ({ ...o, criteria: fn(o.criteria ?? []) }))}
-        />
+    <div className="flex flex-col gap-4">
+      {!hasApiKey && (
+        <Card className="py-3">
+          <CardContent className="flex items-center gap-3 px-4 text-sm">
+            <KeyRound className="size-4 shrink-0 text-muted-foreground" />
+            <p>
+              Ajoutez une clé API Claude dans les{' '}
+              <Link to="/settings" className="font-medium underline underline-offset-4">
+                Réglages
+              </Link>{' '}
+              pour extraire les critères.
+            </p>
+          </CardContent>
+        </Card>
       )}
-    </Panel>
+      <Card className="py-5">
+        <CardContent className="flex flex-col gap-5 px-5">
+          <DraftField label="Titre" value={offer.title} onCommit={(title) => updateOffer(offer.id, { title })} />
+          <DraftField
+            label="Entreprise"
+            value={offer.company ?? ''}
+            onCommit={(company) => updateOffer(offer.id, { company: company || undefined })}
+          />
+          <DraftField
+            label="Texte de l'offre"
+            multiline
+            value={offer.rawText}
+            onCommit={(rawText) => updateOffer(offer.id, { rawText })}
+          />
+          <div className="flex items-center gap-3">
+            <Button type="button" disabled={!hasApiKey || loading || !offer.rawText.trim()} onClick={extract}>
+              {loading ? <Loader2 className="animate-spin" /> : <Sparkles />}
+              {extracted ? 'Ré-extraire' : 'Extraire les critères'}
+            </Button>
+            {loading && (
+              <span role="status" className="text-sm text-muted-foreground">
+                Extraction en cours…
+              </span>
+            )}
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+        </CardContent>
+      </Card>
+      {extracted && (
+        <Card className="py-5">
+          <CardContent className="px-5">
+            <CriteriaEditor
+              criteria={offer.criteria!}
+              onChange={(fn) => modifyOffer(offer.id, (o) => ({ ...o, criteria: fn(o.criteria ?? []) }))}
+            />
+          </CardContent>
+        </Card>
+      )}
+      {confirmDialog}
+    </div>
   );
 }

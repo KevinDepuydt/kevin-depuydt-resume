@@ -1,5 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { extractCriteria, ExtractionError } from 'core/ats/extract';
@@ -12,6 +13,8 @@ vi.mock('core/ats/extract', async (importOriginal) => ({
   ...(await importOriginal<typeof import('core/ats/extract')>()),
   extractCriteria: vi.fn(),
 }));
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 function Harness({ apiKey }: { apiKey: string }) {
   const offer = useOffer('o1');
@@ -31,6 +34,8 @@ beforeEach(async () => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.mocked(extractCriteria).mockReset();
+  vi.mocked(toast.success).mockClear();
+  vi.mocked(toast.error).mockClear();
 });
 
 describe('OfferEditor', () => {
@@ -39,6 +44,7 @@ describe('OfferEditor', () => {
     render(<Harness apiKey="sk-test" />);
     userEvent.click(await screen.findByRole('button', { name: 'Extraire les critères' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Clé API refusée');
+    expect(toast.error).toHaveBeenCalledWith("Échec de l'extraction");
     const offer = await db.offers.get('o1');
     expect(offer!.criteria).toBeUndefined();
     expect(offer!.extractedAt).toBeUndefined();
@@ -60,6 +66,27 @@ describe('OfferEditor', () => {
       model: 'claude-opus-5-5',
     });
     expect(await screen.findByDisplayValue('React')).toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith('Critères extraits');
+  });
+
+  it('asks for confirmation before re-extracting and keeps criteria on cancel', async () => {
+    await db.offers.update('o1', {
+      criteria: [{ id: 'c1', label: 'React', synonyms: [], category: 'hardSkill', importance: 'required' }],
+    });
+    vi.mocked(extractCriteria).mockResolvedValue({ lang: 'fr', criteria: [] });
+    render(<Harness apiKey="sk-test" />);
+    userEvent.click(await screen.findByRole('button', { name: 'Ré-extraire' }));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    expect(dialog.getByText('Ré-extraire les critères ?')).toBeInTheDocument();
+    userEvent.click(dialog.getByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(extractCriteria).not.toHaveBeenCalled();
+    expect((await db.offers.get('o1'))!.criteria).toHaveLength(1);
+
+    userEvent.click(screen.getByRole('button', { name: 'Ré-extraire' }));
+    userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ré-extraire' }));
+    await waitFor(async () => expect((await db.offers.get('o1'))!.criteria).toHaveLength(0));
+    expect(extractCriteria).toHaveBeenCalledTimes(1);
   });
 
   it('disables extraction without an api key and links to settings', async () => {
