@@ -1,6 +1,6 @@
 # Kevin Depuydt Resume
 
-Kevin Depuydt Resume made with <3 and React
+Kevin Depuydt Resume made with <3 and React 19. App UI: Tailwind CSS v4, shadcn/ui, lucide-react, sonner. The CV itself is rendered with styled-components.
 
 ## Save / Print
 

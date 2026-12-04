@@ -53,7 +53,9 @@ export default function EntryList({ entries, selectedId, onSelect, onAdd }: Entr
           />
         </div>
         <ul aria-label="Entrées" className="flex flex-col gap-1">
-          {shown.map((entry) => (
+          {shown.map((entry) => {
+            const subtitle = entrySubtitle(entry);
+            return (
             <li key={entry.id}>
               <button
                 type="button"
@@ -65,12 +67,11 @@ export default function EntryList({ entries, selectedId, onSelect, onAdd }: Entr
                 )}
               >
                 <span className="block truncate">{entryLabel(entry)}</span>
-                {entrySubtitle(entry) && (
-                  <span className="block truncate text-xs font-normal text-muted-foreground">{entrySubtitle(entry)}</span>
-                )}
+                {subtitle && <span className="block truncate text-xs font-normal text-muted-foreground">{subtitle}</span>}
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
         <Button type="button" variant="outline" onClick={onAdd}>
           <Plus />
