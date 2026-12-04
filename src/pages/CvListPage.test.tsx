@@ -66,17 +66,25 @@ describe('CvListPage', () => {
   });
 
   it('delete asks confirmation', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     renderPage();
     const rows = await screen.findAllByRole('listitem');
     userEvent.click(within(rows[0]).getByRole('button', { name: 'Supprimer' }));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Annuler' }));
+    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(await listCvs()).toHaveLength(2);
 
     userEvent.click(within(rows[0]).getByRole('button', { name: 'Supprimer' }));
-    expect(confirm).toHaveBeenCalledTimes(2);
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('Supprimer « Récent » ?');
+    userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
     await vi.waitFor(async () => expect(await listCvs()).toHaveLength(1));
     await vi.waitFor(() => expect(screen.queryByText('Récent')).not.toBeInTheDocument());
+  });
+
+  it('opens the cv when clicking its card title', async () => {
+    renderPage();
+    userEvent.click(await screen.findByRole('link', { name: 'Récent' }));
+    expect(await screen.findByText('CV ouvert b')).toBeInTheDocument();
   });
 
   it('"Nouveau CV" duplicates the most recent cv and opens it', async () => {
@@ -124,11 +132,11 @@ describe('CvListPage', () => {
   });
 
   it('shows an alert when deleting fails', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.spyOn(db.cvs, 'delete').mockRejectedValue(new Error('boom'));
     renderPage();
     const rows = await screen.findAllByRole('listitem');
     userEvent.click(within(rows[0]).getByRole('button', { name: 'Supprimer' }));
+    userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Échec de la suppression du CV');
   });
 });
