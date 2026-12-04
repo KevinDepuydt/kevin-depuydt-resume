@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Field } from 'pages/library/library.styled';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 
 interface DraftFieldProps {
   label: string;
@@ -22,10 +23,10 @@ export default function DraftField({ label, ariaLabel, value, multiline, onCommi
   };
 
   return (
-    <Field>
+    <label className="flex flex-col gap-1.5 text-sm font-medium">
       {label}
       {multiline ? (
-        <textarea
+        <Textarea
           aria-label={ariaLabel ?? label}
           rows={4}
           value={draft}
@@ -33,13 +34,13 @@ export default function DraftField({ label, ariaLabel, value, multiline, onCommi
           onBlur={commit}
         />
       ) : (
-        <input
+        <Input
           aria-label={ariaLabel ?? label}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
         />
       )}
-    </Field>
+    </label>
   );
 }

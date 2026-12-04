@@ -1,27 +1,28 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import type { Cv, EntryKind } from 'core/model';
+import { AlertTriangle, ChevronDown, Link2, Printer, SlidersHorizontal } from 'lucide-react';
+import type { Cv, EntryKind, JobOffer, Library } from 'core/model';
 import { resolveCv } from 'core/resolve';
 import { useCv, useLibrary, useOffer, useOffers } from 'db/hooks';
 import { updateCv } from 'db/repository';
 import { getDeveloperActivityYears } from 'helpers/dates';
+import IconAction from 'components/page/IconAction';
 import AtsPanel from 'pages/ats/AtsPanel';
 import { moveSection } from 'pages/compose/compose';
-import CvSettingsBar from 'pages/compose/CvSettingsBar';
+import CvSettingsBar, { OFFER_SELECT_ID } from 'pages/compose/CvSettingsBar';
+import usePreviewScale from 'pages/compose/usePreviewScale';
 import CvNotFound from 'pages/CvNotFound';
 import SectionPanel from 'pages/compose/SectionPanel';
 import { KIND_TABS } from 'pages/library/fields';
-import {
-  Controls,
-  Layout,
-  PreviewColumn,
-  PreviewFrame,
-  PreviewScaler,
-  Toolbar,
-} from 'pages/ComposePage.styled';
 import CvDocument from 'templates/CvDocument';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 const KIND_TITLES = Object.fromEntries(KIND_TABS.map(({ kind, label }) => [kind, label])) as Record<EntryKind, string>;
+
+/** A4 width at 96 dpi (210mm). */
+const PAGE_WIDTH_PX = 794;
 
 /** Kinds in CV section order first (so ▲/▼ is reflected), then the remaining kinds in library order. */
 function panelKinds(cv: Cv): EntryKind[] {
@@ -36,15 +37,37 @@ export default function ComposePage() {
   const library = useLibrary();
   const offers = useOffers();
   const offer = useOffer(cv?.offerId ?? '');
+
+  if (cv === null) return <CvNotFound />;
+  if (!cv || !library) return <p>Chargement…</p>;
+  return <Workspace cv={cv} library={library} offers={offers ?? []} offer={offer} />;
+}
+
+interface WorkspaceProps {
+  cv: Cv;
+  library: Library;
+  offers: JobOffer[];
+  offer: JobOffer | null | undefined;
+}
+
+function Workspace({ cv, library, offers, offer }: WorkspaceProps) {
   const [overflows, setOverflows] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [warningsOpen, setWarningsOpen] = useState(true);
+  const [focusOffer, setFocusOffer] = useState(false);
+  const previewAreaRef = useRef<HTMLDivElement>(null);
+  const scale = usePreviewScale(previewAreaRef, PAGE_WIDTH_PX);
 
   const resolved = useMemo(
-    () => (cv && library ? resolveCv(cv, library, { years: getDeveloperActivityYears() }) : undefined),
+    () => resolveCv(cv, library, { years: getDeveloperActivityYears() }),
     [cv, library],
   );
 
-  if (cv === null) return <CvNotFound />;
-  if (!cv || !library || !resolved) return <p>Chargement…</p>;
+  useEffect(() => {
+    if (!focusOffer || !settingsOpen) return;
+    document.getElementById(OFFER_SELECT_ID)?.focus();
+    setFocusOffer(false);
+  }, [focusOffer, settingsOpen]);
 
   const save = (fn: (current: Cv) => Cv) => updateCv(cv.id, fn);
   const moveTo = (kind: EntryKind, delta: number) =>
@@ -52,27 +75,59 @@ export default function ComposePage() {
       const from = current.sections.findIndex((s) => s.kind === kind);
       return from === -1 ? current : moveSection(current, from, from + delta);
     });
+  const linkOffer = () => {
+    setSettingsOpen(true);
+    setFocusOffer(true);
+  };
 
   return (
-    <Layout>
-      <Controls>
-        <Toolbar>
-          <h1>{cv.name}</h1>
-          <Link to={`/cv/${cv.id}/print`} target="_blank" rel="noopener">
-            Imprimer
-          </Link>
-        </Toolbar>
+    <div className="-mx-6 -mb-6 grid h-[calc(100svh-4.25rem)] grid-cols-[360px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] border-t xl:grid-cols-[400px_minmax(0,1fr)_320px] xl:grid-rows-[minmax(0,1fr)]">
+      <div className="flex flex-col gap-3 overflow-y-auto border-r p-4 max-xl:row-span-2">
+        <Collapsible open={settingsOpen} onOpenChange={setSettingsOpen} className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="truncate text-lg font-semibold tracking-tight">{cv.name}</h1>
+            <div className="flex shrink-0 items-center">
+              <IconAction label="Imprimer" icon={Printer} asChild>
+                <Link to={`/cv/${cv.id}/print`} target="_blank" rel="noopener" />
+              </IconAction>
+              <IconAction
+                label="Réglages du CV"
+                icon={SlidersHorizontal}
+                variant={settingsOpen ? 'secondary' : 'ghost'}
+                onClick={() => setSettingsOpen((open) => !open)}
+              />
+            </div>
+          </div>
+          <CollapsibleContent>
+            <CvSettingsBar cv={cv} library={library} offers={offers} onChange={save} />
+          </CollapsibleContent>
+        </Collapsible>
         {resolved.warnings.length > 0 && (
-          <section aria-labelledby="missing-translations">
-            <h2 id="missing-translations">Traductions manquantes</h2>
-            <ul aria-labelledby="missing-translations">
-              {resolved.warnings.map((warning, index) => (
-                <li key={index}>{warning}</li>
-              ))}
-            </ul>
-          </section>
+          <Collapsible
+            open={warningsOpen}
+            onOpenChange={setWarningsOpen}
+            className="rounded-lg border border-amber-300 bg-amber-50 text-amber-950"
+          >
+            <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium">
+              <AlertTriangle className="size-4 shrink-0" />
+              <span id="missing-translations" className="flex-1">
+                Traductions manquantes
+              </span>
+              <span className="text-xs">({resolved.warnings.length})</span>
+              <ChevronDown className={`size-4 shrink-0 transition-transform ${warningsOpen ? 'rotate-180' : ''}`} />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ul
+                aria-labelledby="missing-translations"
+                className="max-h-40 list-disc space-y-1 overflow-y-auto px-3 pb-3 pl-7 text-xs"
+              >
+                {resolved.warnings.map((warning, index) => (
+                  <li key={index}>{warning}</li>
+                ))}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
         )}
-        <CvSettingsBar cv={cv} library={library} offers={offers ?? []} onChange={save} />
         {panelKinds(cv).map((kind) => {
           const index = cv.sections.findIndex((s) => s.kind === kind);
           const inCv = index !== -1;
@@ -85,27 +140,60 @@ export default function ComposePage() {
               entries={library.entries.filter((e) => e.kind === kind)}
               onChange={save}
               onMoveUp={inCv && index > 0 ? () => moveTo(kind, -1) : undefined}
-              onMoveDown={
-                inCv && index < cv.sections.length - 1 ? () => moveTo(kind, 1) : undefined
-              }
+              onMoveDown={inCv && index < cv.sections.length - 1 ? () => moveTo(kind, 1) : undefined}
               showMoveButtons={inCv}
             />
           );
         })}
-      </Controls>
-      <PreviewColumn>
-        <PreviewFrame aria-label="Aperçu">
-          <PreviewScaler>
-            <CvDocument cv={resolved} onOverflowChange={setOverflows} />
-          </PreviewScaler>
-        </PreviewFrame>
-        {overflows && <p role="status">Le CV dépasse une page</p>}
-        <aside data-ats-panel>
-          {cv.offerId && (
-            <AtsPanel cv={cv} library={library} offer={offer} overflowsOnePage={overflows} onChange={save} />
+      </div>
+      <div className="overflow-y-auto bg-muted/40 p-4">
+        <div ref={previewAreaRef} className="mx-auto flex max-w-[794px] flex-col items-center gap-3">
+          {overflows && (
+            <p
+              role="status"
+              className="flex items-center gap-2 self-stretch rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+            >
+              <AlertTriangle className="size-4 shrink-0" />
+              Le CV dépasse une page
+            </p>
           )}
-        </aside>
-      </PreviewColumn>
-    </Layout>
+          <section
+            aria-label="Aperçu"
+            className="overflow-hidden bg-white shadow-lg ring-1 ring-black/10"
+            style={{ width: `calc(210mm * ${scale})`, height: `calc(297mm * ${scale})` }}
+          >
+            <div style={{ width: '210mm', transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+              <CvDocument cv={resolved} onOverflowChange={setOverflows} />
+            </div>
+          </section>
+        </div>
+      </div>
+      <aside
+        data-ats-panel
+        data-screen-only
+        className="overflow-y-auto border-l p-4 max-xl:col-start-2 max-xl:row-start-2 max-xl:max-h-[40svh] max-xl:border-t"
+      >
+        {cv.offerId ? (
+          <AtsPanel cv={cv} library={library} offer={offer} overflowsOnePage={overflows} onChange={save} />
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Link2 className="size-4" />
+                Lier une offre
+              </CardTitle>
+              <CardDescription>
+                Liez une offre d'emploi pour obtenir un score ATS et des suggestions d'amélioration.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button variant="outline" size="sm" onClick={linkOffer}>
+                Lier une offre
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+      </aside>
+    </div>
   );
 }

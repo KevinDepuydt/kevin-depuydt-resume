@@ -75,6 +75,7 @@ describe('ComposePage', () => {
     renderPage();
     const preview = await screen.findByRole('region', { name: 'Aperçu' });
     await within(preview).findByText('TypeScript');
+    userEvent.click(screen.getByRole('button', { name: 'Réglages du CV' }));
     const name = await screen.findByRole('textbox', { name: 'Nom' });
     userEvent.clear(name);
     userEvent.type(name, 'CV renommé');
@@ -98,5 +99,29 @@ describe('ComposePage', () => {
     renderPage();
     const list = await screen.findByRole('list', { name: 'Traductions manquantes' });
     expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(0);
+  });
+
+  it('keeps a field edit when the settings panel closes', async () => {
+    renderPage();
+    const settings = await screen.findByRole('button', { name: 'Réglages du CV' });
+    userEvent.click(settings);
+    userEvent.type(await screen.findByRole('textbox', { name: 'Nom' }), ' bis');
+    userEvent.click(settings);
+
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Nom' })).not.toBeInTheDocument());
+    await waitFor(async () => expect((await db.cvs.get('cv1'))!.name).toBe('Mon CV bis'));
+  });
+
+  it('shows a link-offer prompt when no offer is linked', async () => {
+    renderPage();
+    const aside = (await screen.findByRole('button', { name: 'Lier une offre' })).closest('aside');
+    expect(aside).toHaveAttribute('data-ats-panel');
+    expect(screen.queryByLabelText('Offre liée')).not.toBeInTheDocument();
+
+    userEvent.click(screen.getByRole('button', { name: 'Lier une offre' }));
+
+    const select = await screen.findByLabelText('Offre liée');
+    expect(select).toBeVisible();
+    await waitFor(() => expect(select).toHaveFocus());
   });
 });
