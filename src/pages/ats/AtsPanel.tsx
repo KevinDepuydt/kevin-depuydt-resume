@@ -7,7 +7,13 @@ import type { Zone } from 'core/ats/text';
 import { getDeveloperActivityYears } from 'helpers/dates';
 import { setVariant, toggleItem } from 'pages/compose/compose';
 import { entryLabel } from 'pages/compose/SectionPanel';
-import { Meta, Panel, Score, SubScore, SuggestionButton, Suggestions } from 'pages/ats/AtsPanel.styled';
+import { CheckCircle2, CircleDashed, Wand2, XCircle } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Badge } from 'components/ui/badge';
+import { Button } from 'components/ui/button';
+import { Card } from 'components/ui/card';
+import { Progress } from 'components/ui/progress';
+import { cn } from '@/lib/utils';
 
 interface AtsPanelProps {
   cv: Cv;
@@ -49,6 +55,40 @@ function statusText(result: CriterionResult): string {
   return zones;
 }
 
+type ScoreLevel = 'low' | 'medium' | 'high';
+
+function scoreLevel(score: number): ScoreLevel {
+  if (score < 50) return 'low';
+  if (score < 75) return 'medium';
+  return 'high';
+}
+
+const LEVEL_TEXT: Record<ScoreLevel, string> = {
+  low: 'text-destructive',
+  medium: 'text-amber-600',
+  high: 'text-emerald-600',
+};
+
+const LEVEL_PROGRESS: Record<ScoreLevel, string> = {
+  low: 'bg-destructive/15 [&_[data-slot=progress-indicator]]:bg-destructive',
+  medium: 'bg-amber-500/15 [&_[data-slot=progress-indicator]]:bg-amber-500',
+  high: 'bg-emerald-500/15 [&_[data-slot=progress-indicator]]:bg-emerald-500',
+};
+
+function Panel({ children }: { children: ReactNode }) {
+  return <Card className="flex flex-col gap-3 p-4 text-sm">{children}</Card>;
+}
+
+function StatusIcon({ credit }: { credit: number }) {
+  const className = 'mt-0.5 size-4 shrink-0';
+  if (credit === 0) return <XCircle aria-hidden className={cn(className, 'text-destructive')} />;
+  if (credit < 1) return <CircleDashed aria-hidden className={cn(className, 'text-amber-600')} />;
+  return <CheckCircle2 aria-hidden className={cn(className, 'text-emerald-600')} />;
+}
+
+const HEADING = 'text-xs font-semibold uppercase tracking-wide text-muted-foreground';
+const LIST = 'm-0 flex list-none flex-col gap-2 p-0';
+
 /** ATS score of the CV against its linked offer, with actionable suggestions. */
 export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChange }: AtsPanelProps) {
   const hasCriteria = (offer?.criteria?.length ?? 0) > 0;
@@ -66,7 +106,9 @@ export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChang
     return (
       <Panel>
         <p>Offre introuvable</p>
-        <Link to="/offers">Voir les offres</Link>
+        <Link to="/offers" className="text-primary underline underline-offset-4">
+          Voir les offres
+        </Link>
       </Panel>
     );
   }
@@ -75,7 +117,9 @@ export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChang
     return (
       <Panel>
         <p>Aucun critère extrait pour cette offre.</p>
-        <Link to="/offers">Voir l'offre</Link>
+        <Link to="/offers" className="text-primary underline underline-offset-4">
+          Voir l'offre
+        </Link>
       </Panel>
     );
   }
@@ -102,45 +146,75 @@ export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChang
       : `Ajouter ${label} (« ${variant.name} »)`;
   };
 
+  const level = scoreLevel(report.score);
+
   return (
     <Panel>
-      <Score aria-label="Score ATS">{report.score} / 100</Score>
-      <SubScore>Mots-clés : {report.keywordScore} / 100</SubScore>
-      <h3>Critères</h3>
-      <ul aria-label="Critères">
+      <div className="flex flex-col gap-2">
+        <p
+          aria-label="Score ATS"
+          data-level={level}
+          className={cn('m-0 flex items-baseline gap-1 text-sm', LEVEL_TEXT[level])}
+        >
+          <span className="text-4xl font-bold leading-none">{report.score}</span>
+          {' / 100'}
+        </p>
+        <Progress value={report.score} aria-hidden className={cn('h-1.5', LEVEL_PROGRESS[level])} />
+        <p className="m-0 text-xs text-muted-foreground">Mots-clés : {report.keywordScore} / 100</p>
+      </div>
+      <h3 className={HEADING}>Critères</h3>
+      <ul aria-label="Critères" className={LIST}>
         {sortResults(report.results).map((result) => {
           const suggestions = report.suggestions.filter((s) => s.criterionId === result.criterion.id);
           return (
-            <li key={result.criterion.id}>
-              <strong>{result.criterion.label}</strong>{' '}
-              <Meta>
-                {IMPORTANCE_LABELS[result.criterion.importance]} · {statusText(result)}
-              </Meta>
-              {result.credit < 1 && suggestions.length > 0 && (
-                <Suggestions>
-                  {suggestions.map((s) => {
-                    const text = suggestionText(s);
-                    return text ? (
-                      <li key={`${s.entryId}:${s.variantId}`}>
-                        <SuggestionButton type="button" onClick={() => apply(s)}>
-                          {text}
-                        </SuggestionButton>
-                      </li>
-                    ) : null;
-                  })}
-                </Suggestions>
-              )}
+            <li key={result.criterion.id} className="flex items-start gap-2">
+              <StatusIcon credit={result.credit} />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <strong className="font-medium">{result.criterion.label}</strong>
+                  {result.criterion.importance === 'required' && (
+                    <Badge variant="outline" aria-hidden className="px-1.5 py-0 text-[10px]">
+                      requis
+                    </Badge>
+                  )}
+                </div>
+                <span className="text-xs text-muted-foreground">
+                  {IMPORTANCE_LABELS[result.criterion.importance]} · {statusText(result)}
+                </span>
+                {result.credit < 1 && suggestions.length > 0 && (
+                  <ul className={cn(LIST, 'mt-1 gap-1')}>
+                    {suggestions.map((s) => {
+                      const text = suggestionText(s);
+                      return text ? (
+                        <li key={`${s.entryId}:${s.variantId}`}>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-auto w-full justify-start whitespace-normal py-1 text-left text-xs"
+                            onClick={() => apply(s)}
+                          >
+                            <Wand2 aria-hidden />
+                            {text}
+                          </Button>
+                        </li>
+                      ) : null;
+                    })}
+                  </ul>
+                )}
+              </div>
             </li>
           );
         })}
       </ul>
       {report.issues.length > 0 && (
         <>
-          <h3>Structure</h3>
-          <ul aria-label="Structure">
+          <h3 className={HEADING}>Structure</h3>
+          <ul aria-label="Structure" className={LIST}>
             {report.issues.map((issue) => (
-              <li key={issue.code}>
-                {ISSUE_LABELS[issue.code]} <Meta>−{issue.penalty}</Meta>
+              <li key={issue.code} className="flex items-center justify-between gap-2">
+                {ISSUE_LABELS[issue.code]}
+                <Badge variant="secondary">−{issue.penalty}</Badge>
               </li>
             ))}
           </ul>

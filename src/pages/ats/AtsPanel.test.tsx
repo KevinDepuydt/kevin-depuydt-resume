@@ -135,4 +135,20 @@ describe('AtsPanel', () => {
     );
     expect(screen.getByText('souhaité · crédit partiel (compétences)')).toBeInTheDocument();
   });
+
+  it('colors the score by threshold', () => {
+    const levelFor = (criteria: AtsCriterion[]) => {
+      const { unmount } = render(
+        <MemoryRouter>
+          <AtsPanel cv={cv} library={library} offer={offer(criteria)} overflowsOnePage={false} onChange={vi.fn()} />
+        </MemoryRouter>,
+      );
+      const level = screen.getByLabelText('Score ATS').getAttribute('data-level');
+      unmount();
+      return level;
+    };
+    expect(levelFor([crit('go', 'Golang', 'required')])).toBe('low');
+    expect(levelFor([crit('az', 'Azure', 'preferred')])).toBe('medium');
+    expect(levelFor([crit('react', 'React', 'required')])).toBe('high');
+  });
 });
