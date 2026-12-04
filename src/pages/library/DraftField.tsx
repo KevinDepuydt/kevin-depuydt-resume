@@ -5,13 +5,14 @@ import { Textarea } from '@/components/ui/textarea';
 interface DraftFieldProps {
   label: string;
   ariaLabel?: string;
+  placeholder?: string;
   value: string;
   multiline?: boolean;
   onCommit: (value: string) => void;
 }
 
 /** Keeps a local draft while typing and commits it when the input loses focus. */
-export default function DraftField({ label, ariaLabel, value, multiline, onCommit }: DraftFieldProps) {
+export default function DraftField({ label, ariaLabel, placeholder, value, multiline, onCommit }: DraftFieldProps) {
   const [draft, setDraft] = useState(value);
 
   useEffect(() => {
@@ -28,6 +29,7 @@ export default function DraftField({ label, ariaLabel, value, multiline, onCommi
       {multiline ? (
         <Textarea
           aria-label={ariaLabel ?? label}
+          placeholder={placeholder}
           rows={4}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -36,6 +38,7 @@ export default function DraftField({ label, ariaLabel, value, multiline, onCommi
       ) : (
         <Input
           aria-label={ariaLabel ?? label}
+          placeholder={placeholder}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}

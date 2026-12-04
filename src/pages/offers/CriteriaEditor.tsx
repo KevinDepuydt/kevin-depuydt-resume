@@ -48,76 +48,55 @@ export default function CriteriaEditor({ criteria, onChange }: CriteriaEditorPro
     <section className="flex flex-col gap-3">
       <h2 className="text-lg font-semibold">Critères ({criteria.length})</h2>
       {criteria.length > 0 && (
-        <table aria-label="Critères" className="w-full table-fixed text-sm">
-          <thead className="text-left text-xs text-muted-foreground">
-            <tr>
-              <th className="pb-1 pr-2 font-medium">Libellé</th>
-              <th className="pb-1 pr-2 font-medium">Synonymes (séparés par des virgules)</th>
-              <th className="w-48 pb-1 pr-2 font-medium">Catégorie</th>
-              <th className="w-32 pb-1 pr-2 font-medium">Importance</th>
-              <th className="w-10 pb-1">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {criteria.map((criterion, index) => (
-              <tr key={criterion.id} className="align-top">
-                <td className="py-1 pr-2">
-                  <DraftField
-                    label=""
-                    ariaLabel={`Libellé du critère ${index + 1}`}
-                    value={criterion.label}
-                    onCommit={(label) => update(criterion.id, { label })}
-                  />
-                </td>
-                <td className="py-1 pr-2">
-                  <DraftField
-                    label=""
-                    ariaLabel={`Synonymes du critère ${index + 1}`}
-                    value={criterion.synonyms.join(', ')}
-                    onCommit={(value) => update(criterion.id, { synonyms: parseSynonyms(value) })}
-                  />
-                </td>
-                <td className="py-1 pr-2">
-                  <NativeSelect
-                    aria-label={`Catégorie du critère ${index + 1}`}
-                    value={criterion.category}
-                    onChange={(e) => update(criterion.id, { category: e.target.value as AtsCriterion['category'] })}
-                  >
-                    {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </td>
-                <td className="py-1 pr-2">
-                  <NativeSelect
-                    aria-label={`Importance du critère ${index + 1}`}
-                    value={criterion.importance}
-                    onChange={(e) =>
-                      update(criterion.id, { importance: e.target.value as AtsCriterion['importance'] })
-                    }
-                  >
-                    {Object.entries(IMPORTANCE_LABELS).map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </td>
-                <td className="py-1">
-                  <IconAction
-                    label={`Supprimer le critère ${index + 1}`}
-                    icon={Trash2}
-                    onClick={() => onChange((current) => current.filter((c) => c.id !== criterion.id))}
-                  />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul aria-label="Critères" className="flex flex-col divide-y">
+          {criteria.map((criterion, index) => (
+            <li key={criterion.id} className="flex flex-col gap-2 py-3 first:pt-0">
+              <div className="grid grid-cols-[minmax(200px,1fr)_14rem_8rem_2.25rem] items-center gap-2">
+                <DraftField
+                  label=""
+                  ariaLabel={`Libellé du critère ${index + 1}`}
+                  placeholder="Libellé"
+                  value={criterion.label}
+                  onCommit={(label) => update(criterion.id, { label })}
+                />
+                <NativeSelect
+                  aria-label={`Catégorie du critère ${index + 1}`}
+                  value={criterion.category}
+                  onChange={(e) => update(criterion.id, { category: e.target.value as AtsCriterion['category'] })}
+                >
+                  {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <NativeSelect
+                  aria-label={`Importance du critère ${index + 1}`}
+                  value={criterion.importance}
+                  onChange={(e) => update(criterion.id, { importance: e.target.value as AtsCriterion['importance'] })}
+                >
+                  {Object.entries(IMPORTANCE_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <IconAction
+                  label={`Supprimer le critère ${index + 1}`}
+                  icon={Trash2}
+                  onClick={() => onChange((current) => current.filter((c) => c.id !== criterion.id))}
+                />
+              </div>
+              <DraftField
+                label=""
+                ariaLabel={`Synonymes du critère ${index + 1}`}
+                placeholder="Synonymes, séparés par des virgules"
+                value={criterion.synonyms.join(', ')}
+                onCommit={(value) => update(criterion.id, { synonyms: parseSynonyms(value) })}
+              />
+            </li>
+          ))}
+        </ul>
       )}
       <Button type="button" variant="outline" className="self-start" onClick={add}>
         <Plus />
