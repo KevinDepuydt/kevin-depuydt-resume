@@ -7,7 +7,7 @@ export const Container = styled.div`
 `;
 
 export const FullName = styled(H1)`
-  font-size: 3rem;
+  font-size: 36px;
   color: ${({ theme }) => theme.titleColor};
 `;
 

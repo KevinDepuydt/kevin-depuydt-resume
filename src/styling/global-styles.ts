@@ -4,8 +4,19 @@ import { createGlobalStyle } from 'styled-components';
 export const GlobalStyles = createGlobalStyle`
   html, body {
     margin: 0;
+  }
+
+  /* The CV is isolated from Tailwind's preflight (see index.css); these are its base typography. */
+  :where([data-cv-root]) {
     font-family: 'Roboto', sans-serif;
     font-size: 12px;
+    line-height: normal;
+    color: black;
+  }
+
+  :where([data-cv-root]) :where(h1, h2, h3, h4, h5, h6) {
+    margin: 0;
+    font-weight: 900;
   }
 
   * {
@@ -17,11 +28,6 @@ export const GlobalStyles = createGlobalStyle`
     flex-direction: column;
     align-items: center;
     background: white;
-  }
-
-  h1, h2, h3, h4, h5, h6 {
-    margin: 0;
-    font-weight: 900;
   }
 
   @page {

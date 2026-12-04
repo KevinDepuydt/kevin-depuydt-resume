@@ -8,6 +8,7 @@ export const RESUME_LEFT_MENU_ID = 'resume-left-menu';
 
 export const MainContainer = styled.div.attrs({
   id: RESUME_CONTAINER_ID,
+  'data-cv-root': '',
 })`
   flex: 1;
   display: flex;

@@ -1,7 +1,7 @@
 import styled from 'styled-components';
 import { RESUME_CONTAINER_ID } from 'templates/TwoColumns.styled';
 
-export const Page = styled.div.attrs({ id: RESUME_CONTAINER_ID })`
+export const Page = styled.div.attrs({ id: RESUME_CONTAINER_ID, 'data-cv-root': '' })`
   margin: 0 auto;
   box-sizing: border-box;
   width: ${({ theme }) => theme.A4PageWidth};
@@ -16,18 +16,18 @@ export const Page = styled.div.attrs({ id: RESUME_CONTAINER_ID })`
   }
 
   h2 {
-    margin: ${({ theme }) => theme.defaultSpacing} 0 0.4rem;
-    font-size: 1.1rem;
+    margin: ${({ theme }) => theme.defaultSpacing} 0 4.8px;
+    font-size: 13.2px;
     text-transform: uppercase;
     color: ${({ theme }) => theme.primaryColor};
   }
 
   ul {
-    padding-left: 1.2rem;
+    padding-left: 14.4px;
   }
 
   article {
-    margin-bottom: 0.6rem;
+    margin-bottom: 7.2px;
   }
 
   @media print {
@@ -39,12 +39,12 @@ export const Header = styled.header`
   overflow: hidden;
 
   h1 {
-    font-size: 1.8rem;
+    font-size: 21.6px;
     color: ${({ theme }) => theme.titleColor};
   }
 
   p {
-    margin-top: 0.2rem;
+    margin-top: 2.4px;
   }
 
   img {
@@ -57,5 +57,5 @@ export const Header = styled.header`
 `;
 
 export const Subtle = styled.p`
-  font-size: 0.9rem;
+  font-size: 10.8px;
 `;

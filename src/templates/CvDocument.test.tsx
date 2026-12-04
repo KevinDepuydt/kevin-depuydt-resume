@@ -132,4 +132,9 @@ describe('CvDocument', () => {
     expect(container.querySelector(`[src="${PHOTO_URL}"]`)).toBeNull();
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
+
+  it.each(['two-columns', 'one-column'] as const)('marks its root for style isolation (%s)', (template) => {
+    const { container } = render(<CvDocument cv={buildCv({ template })} />);
+    expect(container.firstElementChild).toHaveAttribute('data-cv-root');
+  });
 });

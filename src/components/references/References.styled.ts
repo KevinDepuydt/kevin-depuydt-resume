@@ -19,7 +19,7 @@ export const ItemsContainer = styled.div`
   flex-direction: row;
   
   ${Item} ~ ${Item} {
-    padding-left: 1rem;
+    padding-left: 12px;
     border-left: 1px solid black;
   }
 `;

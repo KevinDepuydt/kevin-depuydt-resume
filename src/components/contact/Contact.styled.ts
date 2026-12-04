@@ -12,11 +12,11 @@ export const ContactListItem = styled(ListItem)`
   align-items: center;
 
   span.material-icons, svg {
-    margin-right: 0.5rem;
+    margin-right: 6px;
   }
   
   span.material-icons {
-    font-size: 1rem;
+    font-size: 12px;
   }
   
   svg {}

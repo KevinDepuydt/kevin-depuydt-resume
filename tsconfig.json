@@ -12,6 +12,7 @@
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "baseUrl": "src",
+    "paths": { "@/*": ["*"] },
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"]
   },
   "include": ["src", "scripts", "vitest.setup.ts", "vite.config.ts"]

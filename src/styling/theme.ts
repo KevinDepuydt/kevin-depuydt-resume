@@ -4,8 +4,8 @@ import type { ThemeId } from 'core/model';
 const themeBase = {
   A4PageWidth: '210mm',
   A4PageHeight: '297mm',
-  defaultSpacing: '1rem',
-  containerSpacing: '2rem',
+  defaultSpacing: '12px',
+  containerSpacing: '24px',
   profilePhotoWidth: '80%',
   sidebarPrintWidth: '33%',
 }
