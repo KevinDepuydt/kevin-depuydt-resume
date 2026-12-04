@@ -1,5 +1,8 @@
+import { Copy, Plus, Trash2 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
+import IconAction from 'components/page/IconAction';
 import type { Variant } from 'core/model';
-import { Badge, List, ListButton, Row } from 'pages/library/library.styled';
 import DraftField from 'pages/library/DraftField';
 
 interface VariantBarProps {
@@ -25,31 +28,33 @@ export default function VariantBar({
 }: VariantBarProps) {
   const selected = variants.find((v) => v.id === selectedId);
   return (
-    <div>
-      <List aria-label="Variantes">
-        {variants.map((v) => (
-          <li key={v.id}>
-            <ListButton type="button" $active={v.id === selectedId} onClick={() => onSelect(v.id)}>
-              {v.name}{' '}
-              {isMissingTranslation(v) && <Badge>Traduction manquante</Badge>}
-            </ListButton>
-          </li>
-        ))}
-      </List>
-      <Row>
-        <button type="button" onClick={onAdd}>
-          Ajouter une variante
-        </button>
-        <button type="button" onClick={onDuplicate}>
-          Dupliquer la variante
-        </button>
-        <button type="button" disabled={variants.length <= 1} onClick={onDelete}>
-          Supprimer la variante
-        </button>
-      </Row>
-      {selected && (
-        <DraftField label="Nom de la variante" value={selected.name} onCommit={onRename} />
-      )}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <ul aria-label="Variantes" className="flex flex-wrap items-center gap-1.5">
+          {variants.map((v) => (
+            <li key={v.id}>
+              <button
+                type="button"
+                aria-pressed={v.id === selectedId}
+                onClick={() => onSelect(v.id)}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm hover:bg-accent',
+                  v.id === selectedId && 'border-primary bg-accent font-medium',
+                )}
+              >
+                {v.name}
+                {isMissingTranslation(v) && <Badge variant="outline">Traduction manquante</Badge>}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="ml-auto flex items-center">
+          <IconAction label="Ajouter une variante" icon={Plus} onClick={onAdd} />
+          <IconAction label="Dupliquer la variante" icon={Copy} onClick={onDuplicate} />
+          <IconAction label="Supprimer la variante" icon={Trash2} disabled={variants.length <= 1} onClick={onDelete} />
+        </div>
+      </div>
+      {selected && <DraftField label="Nom de la variante" value={selected.name} onCommit={onRename} />}
     </div>
   );
 }

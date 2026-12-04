@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,5 +54,34 @@ describe('EntryEditor', () => {
     await saveEntry(skill({ fr: { label: 'a' }, en: { label: 'b' } }));
     render(<Harness id="e1" />);
     expect(await screen.findByRole('button', { name: 'Supprimer la variante' })).toBeDisabled();
+  });
+
+  describe('deleting a variant', () => {
+    const twoVariants = (): Entry => ({
+      ...skill({ fr: { label: 'a' }, en: { label: 'b' } }),
+      variants: [
+        { id: 'v1', name: 'par défaut', content: { fr: { label: 'a' }, en: { label: 'b' } } },
+        { id: 'v2', name: 'autre', content: { fr: {}, en: {} } },
+      ],
+    });
+
+    it('keeps the variant when the dialog is cancelled', async () => {
+      await saveEntry(twoVariants());
+      render(<Harness id="e1" />);
+      userEvent.click(await screen.findByRole('button', { name: 'Supprimer la variante' }));
+      const dialog = within(await screen.findByRole('alertdialog'));
+      expect(dialog.getByText('Supprimer la variante « par défaut » ?')).toBeInTheDocument();
+      userEvent.click(dialog.getByRole('button', { name: 'Annuler' }));
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+      expect((await db.entries.get('e1'))!.variants).toHaveLength(2);
+    });
+
+    it('deletes the variant when confirmed', async () => {
+      await saveEntry(twoVariants());
+      render(<Harness id="e1" />);
+      userEvent.click(await screen.findByRole('button', { name: 'Supprimer la variante' }));
+      userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }));
+      await waitFor(async () => expect((await db.entries.get('e1'))!.variants.map((v) => v.id)).toEqual(['v2']));
+    });
   });
 });

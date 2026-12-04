@@ -1,7 +1,6 @@
 import type { Lang, Localized, TextFields } from 'core/model';
 import DraftField from 'pages/library/DraftField';
 import { LANGS, type TextFieldDef } from 'pages/library/fields';
-import { Column, Columns } from 'pages/library/library.styled';
 
 interface LocalizedFieldsProps {
   fields: TextFieldDef[];
@@ -22,7 +21,7 @@ function fromDisplay(field: TextFieldDef, text: string): string | string[] {
     .filter((line) => line !== '');
 }
 
-/** FR and EN columns for a set of text fields. */
+/** FR and EN fields; side by side only when the container is wide enough (it also lives in the narrow compose column). */
 export default function LocalizedFields({ fields, content, onChange }: LocalizedFieldsProps) {
   const update = (lang: Lang, field: TextFieldDef, text: string) => {
     const value = fromDisplay(field, text);
@@ -30,22 +29,26 @@ export default function LocalizedFields({ fields, content, onChange }: Localized
   };
 
   return (
-    <Columns>
-      {LANGS.map((lang) => (
-        <Column key={lang}>
-          <legend>{lang === 'fr' ? 'Français' : 'English'}</legend>
-          {fields.map((field) => (
-            <DraftField
-              key={field.key}
-              label={field.label}
-              ariaLabel={`${field.label} ${lang.toUpperCase()}`}
-              multiline={field.multiline || field.list}
-              value={toDisplay(content[lang][field.key])}
-              onCommit={(text) => update(lang, field, text)}
-            />
-          ))}
-        </Column>
-      ))}
-    </Columns>
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-4 @min-[640px]:grid-cols-2">
+        {LANGS.map((lang) => (
+          <div key={lang} role="group" aria-label={lang === 'fr' ? 'Français' : 'English'} className="flex flex-col gap-3">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              {lang === 'fr' ? 'Français' : 'English'}
+            </h3>
+            {fields.map((field) => (
+              <DraftField
+                key={field.key}
+                label={field.label}
+                ariaLabel={`${field.label} ${lang.toUpperCase()}`}
+                multiline={field.multiline || field.list}
+                value={toDisplay(content[lang][field.key])}
+                onCommit={(text) => update(lang, field, text)}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }

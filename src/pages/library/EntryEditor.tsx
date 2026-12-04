@@ -1,10 +1,13 @@
 import { useState } from 'react';
+import { Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import useConfirm from 'components/confirm/useConfirm';
 import { newId } from 'core/ids';
 import type { Entry, Variant } from 'core/model';
 import { deleteEntry, deleteVariant, updateEntry } from 'db/repository';
 import DraftField from 'pages/library/DraftField';
 import { ENTRY_FIELDS, hasMissingTranslation } from 'pages/library/fields';
-import { Panel } from 'pages/library/library.styled';
 import VariantBar from 'pages/library/VariantBar';
 import VariantEditor from 'pages/library/VariantEditor';
 
@@ -14,6 +17,7 @@ interface EntryEditorProps {
 }
 
 export default function EntryEditor({ entry, onDeleted }: EntryEditorProps) {
+  const [confirm, confirmDialog] = useConfirm();
   const [selectedId, setSelectedId] = useState(entry.variants[0].id);
   const fields = ENTRY_FIELDS[entry.kind];
   const current = entry.variants.find((v) => v.id === selectedId) ?? entry.variants[0];
@@ -26,19 +30,20 @@ export default function EntryEditor({ entry, onDeleted }: EntryEditorProps) {
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(`Supprimer la variante « ${current.name} » ?`)) return;
+    if (!(await confirm({ title: `Supprimer la variante « ${current.name} » ?`, confirmLabel: 'Supprimer', destructive: true }))) return;
     await deleteVariant(entry.id, current.id);
     setSelectedId(entry.variants.find((v) => v.id !== current.id)!.id);
   };
 
   const handleDeleteEntry = async () => {
-    if (!window.confirm('Supprimer cette entrée et toutes ses variantes ?')) return;
+    if (!(await confirm({ title: 'Supprimer cette entrée et toutes ses variantes ?', confirmLabel: 'Supprimer', destructive: true }))) return;
     await deleteEntry(entry.id);
     onDeleted?.();
   };
 
   return (
-    <Panel>
+    <Card className="py-5">
+      <CardContent className="flex flex-col gap-5 px-5">
       {fields.facts.map((fact) => (
         <DraftField
           key={fact.key}
@@ -70,10 +75,13 @@ export default function EntryEditor({ entry, onDeleted }: EntryEditorProps) {
       />
       <VariantEditor entry={entry} variantId={current.id} onChange={update} />
       <div>
-        <button type="button" onClick={handleDeleteEntry}>
+        <Button type="button" variant="outline" onClick={handleDeleteEntry}>
+          <Trash2 />
           Supprimer l'entrée
-        </button>
+        </Button>
       </div>
-    </Panel>
+      </CardContent>
+      {confirmDialog}
+    </Card>
   );
 }

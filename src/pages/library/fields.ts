@@ -1,3 +1,4 @@
+import { Bike, Briefcase, GraduationCap, HeartHandshake, Languages, UserRound, Wrench, type LucideIcon } from 'lucide-react';
 import type { EntryKind, Lang, TextFields } from 'core/model';
 
 export interface FactDef {
@@ -55,14 +56,14 @@ export const ENTRY_FIELDS: Record<EntryKind, KindFields> = {
   },
 };
 
-export const KIND_TABS: { kind: EntryKind; label: string }[] = [
-  { kind: 'experience', label: 'Expériences' },
-  { kind: 'education', label: 'Formations' },
-  { kind: 'skill', label: 'Compétences' },
-  { kind: 'softSkill', label: 'Soft skills' },
-  { kind: 'language', label: 'Langues' },
-  { kind: 'hobby', label: "Centres d'intérêt" },
-  { kind: 'reference', label: 'Références' },
+export const KIND_TABS: { kind: EntryKind; label: string; icon: LucideIcon }[] = [
+  { kind: 'experience', label: 'Expériences', icon: Briefcase },
+  { kind: 'education', label: 'Formations', icon: GraduationCap },
+  { kind: 'skill', label: 'Compétences', icon: Wrench },
+  { kind: 'softSkill', label: 'Soft skills', icon: HeartHandshake },
+  { kind: 'language', label: 'Langues', icon: Languages },
+  { kind: 'hobby', label: "Centres d'intérêt", icon: Bike },
+  { kind: 'reference', label: 'Références', icon: UserRound },
 ];
 
 export const HEADLINE_FIELDS: TextFieldDef[] = [
