@@ -76,7 +76,7 @@ describe('CvListPage', () => {
     userEvent.click(within(rows[0]).getByRole('button', { name: 'Supprimer' }));
     expect(confirm).toHaveBeenCalledTimes(2);
     await vi.waitFor(async () => expect(await listCvs()).toHaveLength(1));
-    expect(screen.queryByText('Récent')).not.toBeInTheDocument();
+    await vi.waitFor(() => expect(screen.queryByText('Récent')).not.toBeInTheDocument());
   });
 
   it('"Nouveau CV" duplicates the most recent cv and opens it', async () => {

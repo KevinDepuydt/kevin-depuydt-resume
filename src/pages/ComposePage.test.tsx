@@ -73,6 +73,8 @@ describe('ComposePage', () => {
 
   it('renaming then checking an entry keeps both changes', async () => {
     renderPage();
+    const preview = await screen.findByRole('region', { name: 'Aperçu' });
+    await within(preview).findByText('TypeScript');
     const name = await screen.findByRole('textbox', { name: 'Nom' });
     userEvent.clear(name);
     userEvent.type(name, 'CV renommé');
