@@ -1,10 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cv } from 'core/model';
 import { db } from 'db/db';
 import { getSetting, listCvs, saveCv, setSetting } from 'db/repository';
 import SettingsPage from 'pages/SettingsPage';
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const cv: Cv = {
   id: 'a',
@@ -30,10 +32,10 @@ afterEach(() => {
 
 describe('SettingsPage', () => {
   it('shows import error message and keeps data', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     render(<SettingsPage />);
     const file = new File(['{ not valid'], 'bad.json', { type: 'application/json' });
     userEvent.upload(screen.getByTestId('import-input'), file);
+    userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remplacer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/\S/);
     expect((await listCvs()).map((c) => c.name)).toEqual(['Existant']);
   });
@@ -80,5 +82,24 @@ describe('SettingsPage', () => {
     render(<SettingsPage />);
     userEvent.click(screen.getByRole('button', { name: 'Exporter' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Échec de l’export');
+  });
+
+  it('does not import when the dialog is cancelled', async () => {
+    render(<SettingsPage />);
+    const file = new File(['{ not valid'], 'bad.json', { type: 'application/json' });
+    userEvent.upload(screen.getByTestId('import-input'), file);
+    userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect((await listCvs()).map((c) => c.name)).toEqual(['Existant']);
+  });
+
+  it('toggles API key visibility', () => {
+    render(<SettingsPage />);
+    const input = screen.getByLabelText('Clé API Anthropic');
+    userEvent.click(screen.getByRole('button', { name: 'Afficher la clé' }));
+    expect(input).toHaveAttribute('type', 'text');
+    userEvent.click(screen.getByRole('button', { name: 'Masquer la clé' }));
+    expect(input).toHaveAttribute('type', 'password');
   });
 });
