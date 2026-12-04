@@ -95,11 +95,13 @@ function Workspace({ cv, library, offers, offer }: WorkspaceProps) {
                 label="Réglages du CV"
                 icon={SlidersHorizontal}
                 variant={settingsOpen ? 'secondary' : 'ghost'}
+                aria-expanded={settingsOpen}
+                aria-controls="cv-settings"
                 onClick={() => setSettingsOpen((open) => !open)}
               />
             </div>
           </div>
-          <CollapsibleContent>
+          <CollapsibleContent id="cv-settings">
             <CvSettingsBar cv={cv} library={library} offers={offers} onChange={save} />
           </CollapsibleContent>
         </Collapsible>

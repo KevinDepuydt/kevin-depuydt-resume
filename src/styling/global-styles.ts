@@ -36,7 +36,7 @@ export const GlobalStyles = createGlobalStyle`
   }
 
   @media print {
-    #app-shell, [data-screen-only] {
+    #app-shell, [data-screen-only], [data-slot="sidebar-gap"] {
       display: none !important;
     }
   }

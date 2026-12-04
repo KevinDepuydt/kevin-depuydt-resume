@@ -131,6 +131,15 @@ describe('CvListPage', () => {
     expect(await screen.findByText(`CV ouvert ${created.id}`)).toBeInTheDocument();
   });
 
+  it('opens the print view through a router link in a new tab', async () => {
+    renderPage();
+    const rows = await screen.findAllByRole('listitem');
+    const link = within(rows[0]).getByRole('link', { name: 'Imprimer' });
+    expect(link).toHaveAttribute('href', expect.stringMatching(/^\/cv\/.+\/print$/));
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener');
+  });
+
   it('shows an alert when deleting fails', async () => {
     vi.spyOn(db.cvs, 'delete').mockRejectedValue(new Error('boom'));
     renderPage();

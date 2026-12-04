@@ -22,6 +22,7 @@ export interface ConfirmOptions {
 /** Promise-based confirmation dialog; render the returned `dialog` node once. */
 export default function useConfirm(): [confirm: (options: ConfirmOptions) => Promise<boolean>, dialog: ReactNode] {
   const [options, setOptions] = useState<ConfirmOptions | null>(null);
+  const [open, setOpen] = useState(false);
   const resolver = useRef<((value: boolean) => void) | null>(null);
 
   const confirm = useCallback(
@@ -30,6 +31,7 @@ export default function useConfirm(): [confirm: (options: ConfirmOptions) => Pro
         resolver.current?.(false);
         resolver.current = resolve;
         setOptions(next);
+        setOpen(true);
       }),
     [],
   );
@@ -37,11 +39,11 @@ export default function useConfirm(): [confirm: (options: ConfirmOptions) => Pro
   const settle = (value: boolean) => {
     resolver.current?.(value);
     resolver.current = null;
-    setOptions(null);
+    setOpen(false);
   };
 
   const dialog = (
-    <AlertDialog open={options !== null} onOpenChange={(open) => !open && settle(false)}>
+    <AlertDialog open={open} onOpenChange={(next) => !next && settle(false)}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{options?.title}</AlertDialogTitle>

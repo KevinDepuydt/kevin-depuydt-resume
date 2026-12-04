@@ -120,7 +120,7 @@ export default function CvListPage() {
                 </CardContent>
                 <CardFooter className="relative z-10 justify-end gap-1">
                   <IconAction label="Imprimer" icon={Printer} asChild>
-                    <a href={`/cv/${cv.id}/print`} target="_blank" rel="noreferrer" />
+                    <Link to={`/cv/${cv.id}/print`} target="_blank" rel="noopener" />
                   </IconAction>
                   <IconAction label="Dupliquer" icon={Copy} onClick={() => handleDuplicate(cv.id, cv.name)} />
                   <IconAction label="Supprimer" icon={Trash2} onClick={() => handleDelete(cv.id, cv.name)} />

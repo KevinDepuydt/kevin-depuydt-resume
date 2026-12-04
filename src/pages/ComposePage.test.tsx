@@ -101,6 +101,15 @@ describe('ComposePage', () => {
     expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(0);
   });
 
+  it('exposes the settings toggle state', async () => {
+    renderPage();
+    const toggle = await screen.findByRole('button', { name: 'Réglages du CV' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    userEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(document.getElementById(toggle.getAttribute('aria-controls')!)).not.toBeNull();
+  });
+
   it('keeps a field edit when the settings panel closes', async () => {
     renderPage();
     const settings = await screen.findByRole('button', { name: 'Réglages du CV' });

@@ -172,11 +172,6 @@ export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChang
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <strong className="font-medium">{result.criterion.label}</strong>
-                  {result.criterion.importance === 'required' && (
-                    <Badge variant="outline" aria-hidden className="px-1.5 py-0 text-[10px]">
-                      requis
-                    </Badge>
-                  )}
                 </div>
                 <span className="text-xs text-muted-foreground">
                   {IMPORTANCE_LABELS[result.criterion.importance]} · {statusText(result)}

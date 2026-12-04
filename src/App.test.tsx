@@ -17,3 +17,9 @@ test('seeds the database and lists the cvs', async () => {
   expect(screen.getByRole('link', { name: 'Réglages' })).toBeInTheDocument();
   expect(within(await screen.findByRole('list', { name: 'CV' })).getAllByRole('listitem')).toHaveLength(1);
 });
+
+test('exposes a named navigation toggle', async () => {
+  render(<App />);
+  // The header button and the sidebar rail share the name.
+  expect((await screen.findAllByRole('button', { name: 'Afficher/masquer la navigation' })).length).toBeGreaterThan(0);
+});

@@ -1,4 +1,4 @@
-import { FileStack, FileText, Briefcase, Library, Settings, type LucideIcon } from 'lucide-react';
+import { FileStack, FileText, Briefcase, Library, PanelLeft, Settings, type LucideIcon } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import {
   Sidebar,
@@ -12,8 +12,10 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarRail,
-  SidebarTrigger,
+  useSidebar,
 } from '@/components/ui/sidebar';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import IconAction from '@/components/page/IconAction';
 import { Toaster } from '@/components/ui/sonner';
 
 const links: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
@@ -23,9 +25,15 @@ const links: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = 
   { to: '/settings', label: 'Réglages', icon: Settings },
 ];
 
+function NavToggle() {
+  const { toggleSidebar } = useSidebar();
+  return <IconAction label="Afficher/masquer la navigation" icon={PanelLeft} onClick={toggleSidebar} />;
+}
+
 /** Sidebar navigation wrapping every route except the print page. Only the chrome carries #app-shell (hidden at print). */
 export default function AppShell() {
   return (
+    <TooltipProvider>
     <SidebarProvider>
       <Sidebar id="app-shell" collapsible="icon">
         <SidebarHeader>
@@ -60,7 +68,7 @@ export default function AppShell() {
       </Sidebar>
       <SidebarInset>
         <div className="p-2" data-screen-only>
-          <SidebarTrigger />
+          <NavToggle />
         </div>
         <div className="px-6 pb-6">
           <Outlet />
@@ -70,5 +78,6 @@ export default function AppShell() {
         <Toaster />
       </div>
     </SidebarProvider>
+    </TooltipProvider>
   );
 }

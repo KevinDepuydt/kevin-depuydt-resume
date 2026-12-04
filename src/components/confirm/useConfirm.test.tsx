@@ -48,3 +48,16 @@ test('shows title, description and confirm label', async () => {
   expect(screen.getByRole('button', { name: 'Supprimer' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument();
 });
+
+test('keeps its text while closing', async () => {
+  render(<Harness />);
+  const result = open({ title: 'Supprimer ce CV ?', confirmLabel: 'Supprimer' });
+  userEvent.click(await screen.findByRole('button', { name: 'Supprimer' }));
+  await result;
+  // Radix keeps the content mounted during the exit animation: it must not fall back to defaults.
+  const dialog = screen.queryByRole('alertdialog');
+  if (dialog) {
+    expect(dialog).toHaveTextContent('Supprimer ce CV ?');
+    expect(dialog).not.toHaveTextContent('Confirmer');
+  }
+});

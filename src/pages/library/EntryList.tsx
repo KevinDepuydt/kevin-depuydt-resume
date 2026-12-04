@@ -56,20 +56,20 @@ export default function EntryList({ entries, selectedId, onSelect, onAdd }: Entr
           {shown.map((entry) => {
             const subtitle = entrySubtitle(entry);
             return (
-            <li key={entry.id}>
-              <button
-                type="button"
-                aria-current={entry.id === selectedId ? 'true' : undefined}
-                onClick={() => onSelect(entry.id)}
-                className={cn(
-                  'w-full truncate rounded-md px-3 py-2 text-left text-sm hover:bg-accent',
-                  entry.id === selectedId && 'bg-accent font-medium',
-                )}
-              >
-                <span className="block truncate">{entryLabel(entry)}</span>
-                {subtitle && <span className="block truncate text-xs font-normal text-muted-foreground">{subtitle}</span>}
-              </button>
-            </li>
+              <li key={entry.id}>
+                <button
+                  type="button"
+                  aria-current={entry.id === selectedId ? 'true' : undefined}
+                  onClick={() => onSelect(entry.id)}
+                  className={cn(
+                    'w-full truncate rounded-md px-3 py-2 text-left text-sm hover:bg-accent',
+                    entry.id === selectedId && 'bg-accent font-medium',
+                  )}
+                >
+                  <span className="block truncate">{entryLabel(entry)}</span>
+                  {subtitle && <span className="block truncate text-xs font-normal text-muted-foreground">{subtitle}</span>}
+                </button>
+              </li>
             );
           })}
         </ul>
