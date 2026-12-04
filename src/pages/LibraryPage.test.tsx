@@ -13,6 +13,13 @@ const skill = (id: string, label: string): Entry => ({
   variants: [{ id: `${id}-v`, name: 'par défaut', content: { fr: { label }, en: { label } } }],
 });
 
+const experience = (id: string, company: string, title: string): Entry => ({
+  id,
+  kind: 'experience',
+  facts: { company },
+  variants: [{ id: `${id}-v`, name: 'par défaut', content: { fr: { title }, en: { title: '' } } }],
+});
+
 beforeEach(async () => {
   await db.delete();
   await db.open();
@@ -43,6 +50,20 @@ describe('LibraryPage', () => {
     userEvent.type(screen.getByLabelText('Filtrer'), 'dock');
     expect(within(list).getAllByRole('listitem')).toHaveLength(1);
     expect(within(list).getByText('Docker')).toBeInTheDocument();
+  });
+
+  it('shows the job title under the company and filters on it', async () => {
+    await saveEntry(experience('e1', 'Acme', 'Développeur front'));
+    await saveEntry(experience('e2', 'Acme', 'Tech lead'));
+    render(<LibraryPage />);
+    userEvent.click(await screen.findByRole('tab', { name: 'Expériences' }));
+    const list = await screen.findByRole('list', { name: 'Entrées' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).getByText('Développeur front')).toBeInTheDocument();
+    expect(within(list).getByText('Tech lead')).toBeInTheDocument();
+    userEvent.type(screen.getByLabelText('Filtrer'), 'lead');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(list).getByText('Tech lead')).toBeInTheDocument();
   });
 
   it('adds an entry and selects it', async () => {

@@ -22,10 +22,22 @@ export function entryLabel(entry: Entry): string {
   return typeof text === 'string' ? text : 'Sans titre';
 }
 
+const SECONDARY_KEY: Partial<Record<Entry['kind'], string>> = { experience: 'title', education: 'diploma' };
+
+/** Muted second line of a list item (job title, diploma), empty when absent or equal to the label. */
+export function entrySubtitle(entry: Entry): string {
+  const key = SECONDARY_KEY[entry.kind];
+  if (!key) return '';
+  const content = entry.variants[0]?.content;
+  const value = content?.fr[key] || content?.en[key];
+  const text = typeof value === 'string' ? value.trim() : '';
+  return text === entryLabel(entry) ? '' : text;
+}
+
 export default function EntryList({ entries, selectedId, onSelect, onAdd }: EntryListProps) {
   const [filter, setFilter] = useState('');
   const needle = filter.trim().toLowerCase();
-  const shown = needle ? entries.filter((e) => entryLabel(e).toLowerCase().includes(needle)) : entries;
+  const shown = needle ? entries.filter((e) => `${entryLabel(e)} ${entrySubtitle(e)}`.toLowerCase().includes(needle)) : entries;
 
   return (
     <Card className="py-4">
@@ -52,7 +64,10 @@ export default function EntryList({ entries, selectedId, onSelect, onAdd }: Entr
                   entry.id === selectedId && 'bg-accent font-medium',
                 )}
               >
-                {entryLabel(entry)}
+                <span className="block truncate">{entryLabel(entry)}</span>
+                {entrySubtitle(entry) && (
+                  <span className="block truncate text-xs font-normal text-muted-foreground">{entrySubtitle(entry)}</span>
+                )}
               </button>
             </li>
           ))}
