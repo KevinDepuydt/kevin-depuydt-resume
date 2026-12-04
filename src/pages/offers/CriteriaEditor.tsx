@@ -51,10 +51,10 @@ export default function CriteriaEditor({ criteria, onChange }: CriteriaEditorPro
         <table aria-label="Critères" className="w-full table-fixed text-sm">
           <thead className="text-left text-xs text-muted-foreground">
             <tr>
-              <th className="w-[24%] pb-1 pr-2 font-medium">Libellé</th>
+              <th className="pb-1 pr-2 font-medium">Libellé</th>
               <th className="pb-1 pr-2 font-medium">Synonymes (séparés par des virgules)</th>
-              <th className="w-[18%] pb-1 pr-2 font-medium">Catégorie</th>
-              <th className="w-[12%] pb-1 pr-2 font-medium">Importance</th>
+              <th className="w-48 pb-1 pr-2 font-medium">Catégorie</th>
+              <th className="w-32 pb-1 pr-2 font-medium">Importance</th>
               <th className="w-10 pb-1">
                 <span className="sr-only">Actions</span>
               </th>
