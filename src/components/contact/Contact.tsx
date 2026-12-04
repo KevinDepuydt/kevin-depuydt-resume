@@ -24,7 +24,7 @@ export default function Contact({ title, contact }: ContactProps) {
 
   return (
     <Container>
-      <SectionHeader primary>{title}</SectionHeader>
+      <SectionHeader $primary>{title}</SectionHeader>
       <ContactList>
         {items.map(({ icon, text }, index) => (
           <ContactListItem key={`contact-item-${index}`}>

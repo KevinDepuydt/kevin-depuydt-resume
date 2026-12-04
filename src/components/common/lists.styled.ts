@@ -16,7 +16,7 @@ export const List = styled.ul`
 `;
 
 export const ListItem = styled.li`
-  ::marker, span.material-icons, svg {
+  &::marker, span.material-icons, svg {
     color: ${({ theme }) => theme.secondaryColor};
   }
 `;
