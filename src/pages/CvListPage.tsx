@@ -47,7 +47,7 @@ export default function CvListPage() {
         </button>
       </Header>
       {error && <p role="alert">{error}</p>}
-      <List>
+      <List aria-label="CV">
         {cvs.map((cv) => (
           <Row key={cv.id}>
             <Name>{cv.name}</Name>

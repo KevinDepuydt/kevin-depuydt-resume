@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
 import App from 'App';
 
@@ -15,5 +15,5 @@ test('seeds the database and lists the cvs', async () => {
   render(<App />);
   expect(await screen.findByRole('heading', { name: 'Mes CV' })).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Réglages' })).toBeInTheDocument();
-  expect(await screen.findAllByRole('listitem')).toHaveLength(1);
+  expect(within(await screen.findByRole('list', { name: 'CV' })).getAllByRole('listitem')).toHaveLength(1);
 });
