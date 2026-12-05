@@ -5,6 +5,8 @@ import { cvToSections, matchesTerm, matchingSections } from 'core/ats/text';
 import type { CvTextSection, Zone } from 'core/ats/text';
 import { findStuffing, MAX_SKILL_ITEMS, STUFFING_MAX_OCCURRENCES } from 'core/ats/stuffing';
 import { titleCovered } from 'core/ats/title';
+import { computeHints } from 'core/ats/hints';
+import type { AtsHints } from 'core/ats/hints';
 import { visibleTextFields } from 'core/visibleText';
 
 export const WEIGHTS = { required: 3, preferred: 1 } as const;
@@ -51,6 +53,7 @@ export interface AtsReport {
   suggestions: Suggestion[];
   /** Ids of the other profile headlines whose title covers the offer title (only when titleMismatch fires). */
   headlineSuggestions: string[];
+  hints: AtsHints;
 }
 
 /**
@@ -156,5 +159,5 @@ export function scoreCv(input: {
         .map((h) => h.id)
     : [];
 
-  return { score, keywordScore, results, issues, capped, suggestions, headlineSuggestions };
+  return { score, keywordScore, results, issues, capped, suggestions, headlineSuggestions, hints: computeHints(resolved, criteria) };
 }
