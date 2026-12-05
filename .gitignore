@@ -34,3 +34,4 @@ yarn-error.log*
 .impeccable/
 .playwright-mcp/
 .superpowers/
+.ats/
