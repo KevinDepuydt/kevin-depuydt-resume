@@ -51,7 +51,7 @@ const crit = (id: string, label: string, importance: AtsCriterion['importance'])
 
 const offer = (criteria: AtsCriterion[], lang?: JobOffer['lang']): JobOffer => ({
   id: 'o',
-  title: 't',
+  title: 'Developer',
   rawText: '',
   criteria,
   lang,
@@ -167,6 +167,20 @@ describe('scoreCv', () => {
     const title: AtsCriterion = { ...crit('dev', 'Developer', 'required'), category: 'title' };
     const report = scoreCv({ cv: c, library: library(), offer: offer([title]), vars: {} });
     expect(report.results[0].credit).toBe(1);
+  });
+
+  it('penalizes a headline that misses the offer title', () => {
+    const o = { ...offer([]), title: 'Product Designer' };
+    const report = scoreCv({ cv: cv(), library: library(), offer: o, vars: {} });
+    expect(report.issues).toEqual([{ code: 'titleMismatch', penalty: 5 }]);
+  });
+
+  it('suggests a headline variant covering the title', () => {
+    const lib = library();
+    lib.profile.headlines.push(variant('h2', { title: 'Product Designer' }));
+    const o = { ...offer([]), title: 'Product Designer' };
+    const report = scoreCv({ cv: cv(), library: lib, offer: o, vars: {} });
+    expect(report.headlineSuggestions).toEqual(['h2']);
   });
 
   describe('recency', () => {

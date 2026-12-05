@@ -3,12 +3,13 @@ import { resolveCv } from 'core/resolve';
 import { isRecent, RECENCY_YEARS } from 'core/ats/dates';
 import { cvToSections, matchesTerm, matchingSections } from 'core/ats/text';
 import type { CvTextSection, Zone } from 'core/ats/text';
+import { titleCovered } from 'core/ats/title';
 import { visibleTextFields } from 'core/visibleText';
 
 export const WEIGHTS = { required: 3, preferred: 1 } as const;
 export { RECENCY_YEARS };
 export const CREDITS = { strong: 1, weak: 0.6, oldExperience: 0.8 } as const;
-export const PENALTIES = { twoColumns: 10, missingContact: 10, langMismatch: 15, overflow: 5 } as const;
+export const PENALTIES = { twoColumns: 10, missingContact: 10, langMismatch: 15, overflow: 5, titleMismatch: 5 } as const;
 
 export interface CriterionResult {
   criterion: AtsCriterion;
@@ -17,7 +18,7 @@ export interface CriterionResult {
 }
 
 export interface StructureIssue {
-  code: 'twoColumns' | 'missingContact' | 'langMismatch' | 'overflow';
+  code: 'twoColumns' | 'missingContact' | 'langMismatch' | 'overflow' | 'titleMismatch';
   penalty: number;
 }
 
@@ -34,6 +35,8 @@ export interface AtsReport {
   results: CriterionResult[];
   issues: StructureIssue[];
   suggestions: Suggestion[];
+  /** Ids of the other profile headlines whose title covers the offer title (only when titleMismatch fires). */
+  headlineSuggestions: string[];
 }
 
 /**
@@ -85,6 +88,16 @@ export function scoreCv(input: {
   if (offer.lang !== undefined && offer.lang !== cv.lang) {
     issues.push({ code: 'langMismatch', penalty: PENALTIES.langMismatch });
   }
+  const headlineTitle = (h: Variant): string => {
+    const content = h.content[cv.lang]?.title;
+    const own = typeof content === 'string' ? content : '';
+    if (own.trim() !== '') return own;
+    const other = h.content[cv.lang === 'fr' ? 'en' : 'fr']?.title;
+    return typeof other === 'string' ? other : '';
+  };
+  const currentHeadline = library.profile.headlines.find((h) => h.id === cv.headlineVariantId);
+  const titleMismatch = !titleCovered(offer.title, currentHeadline ? headlineTitle(currentHeadline) : '');
+  if (titleMismatch) issues.push({ code: 'titleMismatch', penalty: PENALTIES.titleMismatch });
   if (overflowsOnePage === true) issues.push({ code: 'overflow', penalty: PENALTIES.overflow });
 
   const penalty = issues.reduce((sum, i) => sum + i.penalty, 0);
@@ -112,5 +125,11 @@ export function scoreCv(input: {
     }
   }
 
-  return { score, keywordScore, results, issues, suggestions };
+  const headlineSuggestions = titleMismatch
+    ? library.profile.headlines
+        .filter((h) => h.id !== cv.headlineVariantId && titleCovered(offer.title, headlineTitle(h)))
+        .map((h) => h.id)
+    : [];
+
+  return { score, keywordScore, results, issues, suggestions, headlineSuggestions };
 }

@@ -36,6 +36,7 @@ const ISSUE_LABELS: Record<StructureIssue['code'], string> = {
   twoColumns: 'Gabarit deux colonnes',
   missingContact: 'Coordonnées incomplètes',
   langMismatch: "Langue différente de l'offre",
+  titleMismatch: "Titre différent de l'offre",
   overflow: 'Dépasse une page',
 };
 
