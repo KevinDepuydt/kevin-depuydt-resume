@@ -38,6 +38,8 @@ const ISSUE_LABELS: Record<StructureIssue['code'], string> = {
   langMismatch: "Langue différente de l'offre",
   titleMismatch: "Titre différent de l'offre",
   overflow: 'Dépasse une page',
+  requiredMissing: 'Critère obligatoire absent',
+  keywordStuffing: 'Répétition de mots-clés',
 };
 
 const IMPORTANCE_LABELS = { required: 'obligatoire', preferred: 'souhaité' } as const;

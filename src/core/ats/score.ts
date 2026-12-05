@@ -3,13 +3,16 @@ import { resolveCv } from 'core/resolve';
 import { isRecent, RECENCY_YEARS } from 'core/ats/dates';
 import { cvToSections, matchesTerm, matchingSections } from 'core/ats/text';
 import type { CvTextSection, Zone } from 'core/ats/text';
+import { findStuffing, MAX_SKILL_ITEMS, STUFFING_MAX_OCCURRENCES } from 'core/ats/stuffing';
 import { titleCovered } from 'core/ats/title';
 import { visibleTextFields } from 'core/visibleText';
 
 export const WEIGHTS = { required: 3, preferred: 1 } as const;
 export { RECENCY_YEARS };
 export const CREDITS = { strong: 1, weak: 0.6, oldExperience: 0.8 } as const;
-export const PENALTIES = { twoColumns: 10, missingContact: 10, langMismatch: 15, overflow: 5, titleMismatch: 5 } as const;
+export const PENALTIES = { twoColumns: 10, missingContact: 10, langMismatch: 15, overflow: 5, titleMismatch: 5, keywordStuffing: 5 } as const;
+export const REQUIRED_MISSING_CAP = 75;
+export { MAX_SKILL_ITEMS, STUFFING_MAX_OCCURRENCES };
 
 export interface CriterionResult {
   criterion: AtsCriterion;
@@ -18,8 +21,17 @@ export interface CriterionResult {
 }
 
 export interface StructureIssue {
-  code: 'twoColumns' | 'missingContact' | 'langMismatch' | 'overflow' | 'titleMismatch';
+  code:
+    | 'twoColumns'
+    | 'missingContact'
+    | 'langMismatch'
+    | 'overflow'
+    | 'titleMismatch'
+    | 'requiredMissing'
+    | 'keywordStuffing';
   penalty: number;
+  /** Missing required labels (requiredMissing) or over-repeated terms (keywordStuffing). */
+  details?: string[];
 }
 
 export interface Suggestion {
@@ -34,6 +46,8 @@ export interface AtsReport {
   keywordScore: number;
   results: CriterionResult[];
   issues: StructureIssue[];
+  /** True when the score was capped because a required criterion is missing. */
+  capped: boolean;
   suggestions: Suggestion[];
   /** Ids of the other profile headlines whose title covers the offer title (only when titleMismatch fires). */
   headlineSuggestions: string[];
@@ -66,7 +80,8 @@ export function scoreCv(input: {
   now?: Date;
 }): AtsReport {
   const { cv, library, offer, vars, overflowsOnePage, now = new Date() } = input;
-  const sections = cvToSections(resolveCv(cv, library, vars));
+  const resolved = resolveCv(cv, library, vars);
+  const sections = cvToSections(resolved);
   const criteria = offer.criteria ?? [];
 
   const results: CriterionResult[] = criteria.map((criterion) => {
@@ -98,10 +113,20 @@ export function scoreCv(input: {
   const currentHeadline = library.profile.headlines.find((h) => h.id === cv.headlineVariantId);
   const titleMismatch = !titleCovered(offer.title, currentHeadline ? headlineTitle(currentHeadline) : '');
   if (titleMismatch) issues.push({ code: 'titleMismatch', penalty: PENALTIES.titleMismatch });
+  const stuffing = findStuffing(resolved, criteria);
+  if (stuffing.triggered) {
+    issues.push({ code: 'keywordStuffing', penalty: PENALTIES.keywordStuffing, details: stuffing.terms });
+  }
+  const missingRequired = results.filter((r) => r.criterion.importance === 'required' && r.credit === 0);
+  if (missingRequired.length > 0) {
+    issues.push({ code: 'requiredMissing', penalty: 0, details: missingRequired.map((r) => r.criterion.label) });
+  }
   if (overflowsOnePage === true) issues.push({ code: 'overflow', penalty: PENALTIES.overflow });
 
   const penalty = issues.reduce((sum, i) => sum + i.penalty, 0);
-  const score = Math.min(100, Math.max(0, keywordScore - penalty));
+  const raw = Math.min(100, Math.max(0, keywordScore - penalty));
+  const capped = missingRequired.length > 0 && raw > REQUIRED_MISSING_CAP;
+  const score = capped ? REQUIRED_MISSING_CAP : raw;
 
   const displayed = new Map<string, string>();
   for (const section of cv.sections) for (const item of section.items) displayed.set(item.entryId, item.variantId);
@@ -131,5 +156,5 @@ export function scoreCv(input: {
         .map((h) => h.id)
     : [];
 
-  return { score, keywordScore, results, issues, suggestions, headlineSuggestions };
+  return { score, keywordScore, results, issues, capped, suggestions, headlineSuggestions };
 }

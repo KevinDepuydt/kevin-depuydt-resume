@@ -88,7 +88,7 @@ describe('scoreCv', () => {
       vars: {},
       overflowsOnePage: true,
     });
-    expect(report.issues.map((i) => i.code)).toEqual(['missingContact', 'overflow']);
+    expect(report.issues.map((i) => i.code)).toEqual(['missingContact', 'requiredMissing', 'overflow']);
     expect(report.score).toBe(0);
   });
 
@@ -207,5 +207,44 @@ describe('scoreCv', () => {
     it('full credit when one matching experience is recent', () => {
       expect(run([dated('old', '2012 - 2016'), dated('new', '2024 - Today')]).results[0].credit).toBe(1);
     });
+  });
+});
+
+describe('scoreCv required cap and stuffing', () => {
+  const vars = { years: 10 };
+  const now = new Date('2026-12-01');
+
+  it('caps the score at 75 when a required criterion is missing', () => {
+    const criteria = [
+      crit('react', 'React', 'required'),
+      crit('apps', 'apps', 'required'),
+      crit('built', 'Built', 'required'),
+      crit('k8s', 'Kubernetes', 'required'),
+      crit('with', 'with', 'preferred'),
+      crit('dev', 'Dev', 'preferred'),
+    ];
+    const report = scoreCv({ cv: cv(), library: library(), offer: offer(criteria), vars, now });
+    expect(report.keywordScore).toBeGreaterThan(75);
+    expect(report.score).toBe(75);
+    expect(report.capped).toBe(true);
+    expect(report.issues).toContainEqual({ code: 'requiredMissing', penalty: 0, details: ['Kubernetes'] });
+  });
+
+  it('does not cap when no required criterion is missing', () => {
+    const report = scoreCv({ cv: cv(), library: library(), offer: offer([crit('react', 'React', 'required')]), vars, now });
+    expect(report.capped).toBe(false);
+    expect(report.score).toBe(100);
+  });
+
+  it('stuffing issue lowers the score by 5', () => {
+    const lib: Library = {
+      ...library(),
+      entries: [
+        { id: 'exp1', kind: 'experience', facts: {}, variants: [variant('v1', { role: 'Dev', details: ['React', 'React', 'React', 'React'] })] },
+      ],
+    };
+    const report = scoreCv({ cv: cv(), library: lib, offer: offer([crit('react', 'React', 'required')]), vars, now });
+    expect(report.issues).toContainEqual({ code: 'keywordStuffing', penalty: 5, details: ['React'] });
+    expect(report.score).toBe(95);
   });
 });
