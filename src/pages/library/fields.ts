@@ -56,6 +56,30 @@ export const ENTRY_FIELDS: Record<EntryKind, KindFields> = {
   },
 };
 
+export const DOSSIER_KINDS: EntryKind[] = ['experience', 'education'];
+
+export const DOSSIER_TEMPLATE = `## Contexte
+Entreprise, secteur, taille, équipe, clients.
+
+## Rôle et périmètre
+Responsabilités, autonomie, encadrement.
+
+## Projets
+### <projet>
+- Problème :
+- Actions :
+- Stack :
+- Résultat :
+
+## Technologies et méthodes
+Liste exhaustive, avec le niveau d'usage.
+
+## Réalisations chiffrées
+Chiffres vérifiables.
+
+## À ne pas dire
+Confidentialité, noms de clients.`;
+
 export const KIND_TABS: { kind: EntryKind; label: string; icon: LucideIcon }[] = [
   { kind: 'experience', label: 'Expériences', icon: Briefcase },
   { kind: 'education', label: 'Formations', icon: GraduationCap },

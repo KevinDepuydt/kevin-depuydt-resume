@@ -14,6 +14,8 @@ export interface Entry {
   id: string;
   kind: EntryKind;
   facts: Record<string, string>;
+  /** Raw Markdown material about the entry. Never printed on a CV. */
+  dossier?: string;
   variants: Variant[];
   tags?: string[];
 }

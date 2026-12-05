@@ -37,6 +37,7 @@ const entry = z.object({
   id: z.string(),
   kind: entryKind,
   facts: z.record(z.string(), z.string()),
+  dossier: z.string().optional(),
   variants: z.array(variant).min(1),
   tags: z.array(z.string()).optional(),
 });

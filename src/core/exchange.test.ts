@@ -60,6 +60,18 @@ describe('exchange', () => {
     expect(await asBytes(photo)).toEqual(await asBytes(x.library.profile.photo!));
   });
 
+  it('round-trips an entry dossier', async () => {
+    const x = makeData();
+    x.library.entries[0].dossier = '## Contexte\nx';
+    const y = await parse(await serialize(x));
+    expect(y.library.entries[0].dossier).toBe('## Contexte\nx');
+  });
+
+  it('accepts entries without dossier', async () => {
+    const y = await parse(await serialize(makeData()));
+    expect(y.library.entries[0].dossier).toBeUndefined();
+  });
+
   it('round-trips without photo', async () => {
     const x = makeData();
     delete x.library.profile.photo;

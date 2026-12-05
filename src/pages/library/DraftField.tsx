@@ -8,11 +8,12 @@ interface DraftFieldProps {
   placeholder?: string;
   value: string;
   multiline?: boolean;
+  rows?: number;
   onCommit: (value: string) => void;
 }
 
 /** Keeps a local draft while typing and commits it when the input loses focus. */
-export default function DraftField({ label, ariaLabel, placeholder, value, multiline, onCommit }: DraftFieldProps) {
+export default function DraftField({ label, ariaLabel, placeholder, value, multiline, rows = 4, onCommit }: DraftFieldProps) {
   const [draft, setDraft] = useState(value);
 
   useEffect(() => {
@@ -30,7 +31,7 @@ export default function DraftField({ label, ariaLabel, placeholder, value, multi
         <Textarea
           aria-label={ariaLabel ?? label}
           placeholder={placeholder}
-          rows={4}
+          rows={rows}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}

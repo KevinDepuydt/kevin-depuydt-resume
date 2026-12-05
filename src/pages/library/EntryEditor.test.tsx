@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Entry } from 'core/model';
 import { db } from 'db/db';
 import EntryEditor from 'pages/library/EntryEditor';
+import { DOSSIER_TEMPLATE } from 'pages/library/fields';
 import { saveEntry } from 'db/repository';
 
 function Harness({ id }: { id: string }) {
@@ -54,6 +55,23 @@ describe('EntryEditor', () => {
     await saveEntry(skill({ fr: { label: 'a' }, en: { label: 'b' } }));
     render(<Harness id="e1" />);
     expect(await screen.findByRole('button', { name: 'Supprimer la variante' })).toBeDisabled();
+  });
+
+  it('edits the dossier of an experience', async () => {
+    await saveEntry({ ...skill({ fr: {}, en: {} }), kind: 'experience' });
+    render(<Harness id="e1" />);
+    const field = await screen.findByLabelText('Dossier (non imprimé)');
+    expect(field).toHaveAttribute('placeholder', DOSSIER_TEMPLATE);
+    userEvent.type(field, 'Mon dossier');
+    userEvent.tab();
+    await waitFor(async () => expect((await db.entries.get('e1'))!.dossier).toBe('Mon dossier'));
+  });
+
+  it('hides the dossier for skills', async () => {
+    await saveEntry(skill({ fr: {}, en: {} }));
+    render(<Harness id="e1" />);
+    await screen.findByLabelText('Libellé FR');
+    expect(screen.queryByLabelText('Dossier (non imprimé)')).not.toBeInTheDocument();
   });
 
   describe('deleting a variant', () => {

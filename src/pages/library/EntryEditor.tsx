@@ -7,7 +7,7 @@ import { newId } from 'core/ids';
 import type { Entry, Variant } from 'core/model';
 import { deleteEntry, deleteVariant, updateEntry } from 'db/repository';
 import DraftField from 'pages/library/DraftField';
-import { ENTRY_FIELDS, hasMissingTranslation } from 'pages/library/fields';
+import { DOSSIER_KINDS, DOSSIER_TEMPLATE, ENTRY_FIELDS, hasMissingTranslation } from 'pages/library/fields';
 import VariantBar from 'pages/library/VariantBar';
 import VariantEditor from 'pages/library/VariantEditor';
 
@@ -52,6 +52,16 @@ export default function EntryEditor({ entry, onDeleted }: EntryEditorProps) {
           onCommit={(value) => update((current) => ({ ...current, facts: { ...current.facts, [fact.key]: value } }))}
         />
       ))}
+      {DOSSIER_KINDS.includes(entry.kind) && (
+        <DraftField
+          label="Dossier (non imprimé)"
+          placeholder={DOSSIER_TEMPLATE}
+          multiline
+          rows={12}
+          value={entry.dossier ?? ''}
+          onCommit={(value) => update((current) => ({ ...current, dossier: value }))}
+        />
+      )}
       <VariantBar
         variants={entry.variants}
         selectedId={current.id}
