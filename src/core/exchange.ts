@@ -27,7 +27,7 @@ const entryKind = z.enum(['experience', 'skill', 'softSkill', 'education', 'lang
 const textFields = z.record(z.string(), z.union([z.string(), z.array(z.string())]));
 const localized = <T extends z.ZodType>(schema: T) => z.object({ fr: schema, en: schema });
 
-const variant = z.object({
+export const variantSchema = z.object({
   id: z.string(),
   name: z.string(),
   content: localized(textFields),
@@ -38,7 +38,7 @@ const entry = z.object({
   kind: entryKind,
   facts: z.record(z.string(), z.string()),
   dossier: z.string().optional(),
-  variants: z.array(variant).min(1),
+  variants: z.array(variantSchema).min(1),
   tags: z.array(z.string()).optional(),
 });
 
@@ -51,10 +51,10 @@ const profile = z.object({
     linkedin: z.string(),
     github: z.string(),
   }),
-  headlines: z.array(variant).min(1),
+  headlines: z.array(variantSchema).min(1),
 });
 
-const cv = z.object({
+export const cvSchema = z.object({
   id: z.string(),
   name: z.string(),
   lang,
@@ -95,7 +95,7 @@ const exchangeFile = z.object({
   exportedAt: z.string(),
   profile,
   entries: z.array(entry),
-  cvs: z.array(cv),
+  cvs: z.array(cvSchema),
   offers: z.array(offer),
 });
 
