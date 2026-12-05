@@ -1,9 +1,13 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Cv } from 'core/model';
+import type { Cv, Entry, Variant } from 'core/model';
+import type { CvPatch } from 'core/patch';
+import { variantHash } from 'core/patch';
 import { db } from 'db/db';
-import { getSetting, listCvs, saveCv, setSetting } from 'db/repository';
+import { getLibrary, getSetting, listCvs, saveCv, saveEntry, saveOffer, saveProfile, setSetting } from 'db/repository';
 import SettingsPage from 'pages/SettingsPage';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -101,5 +105,97 @@ describe('SettingsPage', () => {
     expect(input).toHaveAttribute('type', 'text');
     userEvent.click(screen.getByRole('button', { name: 'Masquer la clé' }));
     expect(input).toHaveAttribute('type', 'password');
+  });
+
+  describe('patch import', () => {
+    const variant = (id: string, title: string): Variant => ({
+      id,
+      name: id,
+      content: { fr: { title, introduction: `intro ${title}` }, en: { title, introduction: title } },
+    });
+    const entry: Entry = {
+      id: 'e1',
+      kind: 'experience',
+      facts: { company: 'Acme' },
+      variants: [variant('v1', 'Dev')],
+    };
+    const patchCv: Cv = { ...cv, id: 'ats-cv', name: 'CV Offre', offerId: 'o1', headlineVariantId: 'ats-h' };
+    const basePatch = (): CvPatch => ({
+      kind: 'cv-factory-patch',
+      schemaVersion: 1,
+      createdAt: '2026-12-05T10:00:00.000Z',
+      offerId: 'o1',
+      note: 'Note de test',
+      base: { exportedAt: '2026-12-05T09:00:00.000Z', variantHashes: {} },
+      headlineVariants: [variant('ats-h', 'Accroche ciblée')],
+      entryVariants: [{ entryId: 'e1', variant: variant('ats-v', 'Dev ciblé') }],
+      cvs: [patchCv],
+    });
+
+    beforeEach(async () => {
+      await saveProfile({
+        name: 'Moi',
+        contact: { email: '', phone: '', linkedin: '', github: '' },
+        headlines: [variant('h', 'Base')],
+      });
+      await saveEntry(entry);
+      await saveOffer({ id: 'o1', title: 'Offre', rawText: 'x' });
+    });
+
+    const upload = (patch: CvPatch) =>
+      userEvent.upload(
+        screen.getByTestId('patch-input'),
+        new File([JSON.stringify(patch)], 'patch.json', { type: 'application/json' }),
+      );
+    const renderPage = () =>
+      render(
+        <MemoryRouter>
+          <SettingsPage />
+        </MemoryRouter>,
+      );
+
+    it('reviews then applies a valid patch', async () => {
+      renderPage();
+      userEvent.click(screen.getByRole('button', { name: 'Importer un patch' }));
+      upload(basePatch());
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent('Note de test');
+      expect(dialog).toHaveTextContent('CV Offre');
+      expect(dialog).toHaveTextContent('Dev ciblé');
+      expect(dialog).toHaveTextContent('Accroche ciblée');
+      // Radix sets pointer-events: none on the body while the dialog mounts.
+      await waitFor(() => userEvent.click(within(dialog).getByRole('button', { name: 'Appliquer' })));
+      const link = await screen.findByRole('link', { name: 'Ouvrir le CV' });
+      expect(link).toHaveAttribute('href', '/cv/ats-cv');
+      expect(toast.success).toHaveBeenCalledWith('Patch appliqué');
+      const library = await getLibrary();
+      expect(library.entries[0].variants.map((v) => v.id)).toEqual(['v1', 'ats-v']);
+      expect(library.entries[0].variants[0]).toEqual(entry.variants[0]);
+      expect(library.profile.headlines.map((v) => v.id)).toEqual(['h', 'ats-h']);
+      expect((await listCvs()).map((c) => c.id).sort()).toEqual(['a', 'ats-cv']);
+    });
+
+    it('shows validation errors and leaves the base unchanged', async () => {
+      renderPage();
+      const patch = basePatch();
+      patch.entryVariants[0].variant.id = 'v1';
+      upload(patch);
+      expect(await screen.findByRole('alert')).toHaveTextContent('déjà existant');
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect((await getLibrary()).entries[0].variants).toHaveLength(1);
+    });
+
+    it('warns about stale variants and still applies', async () => {
+      renderPage();
+      const patch = basePatch();
+      patch.base.variantHashes = { 'e1/v1': variantHash(variant('v1', 'Autre')) };
+      upload(patch);
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog).toHaveTextContent("modifiée depuis l'export");
+      // Radix sets pointer-events: none on the body while the dialog mounts.
+      await waitFor(() => userEvent.click(within(dialog).getByRole('button', { name: 'Appliquer' })));
+      await screen.findByRole('link', { name: 'Ouvrir le CV' });
+      expect((await getLibrary()).entries[0].variants).toHaveLength(2);
+    });
   });
 });

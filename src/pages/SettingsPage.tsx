@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { format } from 'date-fns';
-import { Download, Eye, EyeOff, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Download, Eye, EyeOff, FilePlus, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,7 +12,19 @@ import IconAction from 'components/page/IconAction';
 import PageHeader from 'components/page/PageHeader';
 import { DEFAULT_MODEL } from 'core/ats/extract';
 import { ExchangeError } from 'core/exchange';
-import { exportAll, getSetting, importAll, setSetting } from 'db/repository';
+import type { Library } from 'core/model';
+import { parsePatch, validatePatch, type CvPatch } from 'core/patch';
+import {
+  exportAll,
+  getLibrary,
+  getSetting,
+  importAll,
+  importPatch,
+  listCvs,
+  listOffers,
+  setSetting,
+} from 'db/repository';
+import PatchReviewDialog from 'pages/settings/PatchReviewDialog';
 
 function downloadJson(filename: string, json: string) {
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -33,6 +46,10 @@ export default function SettingsPage() {
   const [confirm, confirmDialog] = useConfirm();
   const [loaded, setLoaded] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const patchInput = useRef<HTMLInputElement>(null);
+  const [review, setReview] = useState<{ patch: CvPatch; library: Library; staleVariants: string[] }>();
+  const [applying, setApplying] = useState(false);
+  const [appliedCvId, setAppliedCvId] = useState<string>();
   // Last values read from or written to the db, and fields the user typed in before loading finished.
   const stored = useRef({ apiKey: '', model: DEFAULT_MODEL });
   const touched = useRef({ apiKey: false, model: false });
@@ -87,6 +104,42 @@ export default function SettingsPage() {
       toast.success('Données importées');
     } catch (e) {
       setError(e instanceof ExchangeError ? e.message : 'Échec de l’import');
+    }
+  };
+
+  const handlePatchFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    setError(undefined);
+    setAppliedCvId(undefined);
+    if (!file) return;
+    try {
+      const patch = parsePatch(await file.text());
+      const [library, cvs, offers] = await Promise.all([getLibrary(), listCvs(), listOffers()]);
+      const { errors, staleVariants } = validatePatch(patch, { library, cvs, offers });
+      if (errors.length > 0) {
+        setError(errors.join(' ; '));
+        return;
+      }
+      setReview({ patch, library, staleVariants });
+    } catch (e) {
+      setError(e instanceof ExchangeError ? e.message : 'Échec de la lecture du patch');
+    }
+  };
+
+  const handleApplyPatch = async () => {
+    if (!review) return;
+    setApplying(true);
+    try {
+      await importPatch(review.patch);
+      setAppliedCvId(review.patch.cvs[0]?.id);
+      setReview(undefined);
+      toast.success('Patch appliqué');
+    } catch (e) {
+      setReview(undefined);
+      setError(e instanceof ExchangeError ? e.message : 'Échec de l’import du patch');
+    } finally {
+      setApplying(false);
     }
   };
 
@@ -161,7 +214,24 @@ export default function SettingsPage() {
                 data-testid="import-input"
                 onChange={handleImport}
               />
+              <Button type="button" variant="outline" onClick={() => patchInput.current?.click()}>
+                <FilePlus />
+                Importer un patch
+              </Button>
+              <input
+                ref={patchInput}
+                type="file"
+                accept="application/json"
+                hidden
+                data-testid="patch-input"
+                onChange={handlePatchFile}
+              />
             </div>
+            {appliedCvId && (
+              <Link to={`/cv/${appliedCvId}`} className="text-sm underline">
+                Ouvrir le CV
+              </Link>
+            )}
             {error && (
               <p role="alert" className="text-sm text-destructive">
                 {error}
@@ -170,6 +240,16 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       </div>
+      {review && (
+        <PatchReviewDialog
+          patch={review.patch}
+          library={review.library}
+          staleVariants={review.staleVariants}
+          applying={applying}
+          onApply={handleApplyPatch}
+          onCancel={() => setReview(undefined)}
+        />
+      )}
       {confirmDialog}
     </div>
   );
