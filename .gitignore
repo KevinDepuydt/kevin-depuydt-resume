@@ -33,3 +33,4 @@ yarn-error.log*
 .worktrees/
 .impeccable/
 .playwright-mcp/
+.superpowers/
