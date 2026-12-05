@@ -151,4 +151,86 @@ describe('AtsPanel', () => {
     expect(levelFor([crit('az', 'Azure', 'preferred')])).toBe('medium');
     expect(levelFor([crit('react', 'React', 'required')])).toBe('high');
   });
+
+  const renderPanel = (c: Cv, lib: Library, o: JobOffer, onChange = vi.fn()) =>
+    render(
+      <MemoryRouter>
+        <AtsPanel cv={c} library={lib} offer={o} overflowsOnePage={false} onChange={onChange} />
+      </MemoryRouter>,
+    );
+
+  const structureItems = () => within(screen.getByRole('list', { name: 'Structure' })).getAllByRole('listitem');
+
+  it('lists missing required criteria with a cap badge instead of a penalty', () => {
+    renderPanel(cv, library, offer([crit('go', 'Golang', 'required'), crit('rust', 'Rust', 'required')]));
+    const item = structureItems().find((li) => li.textContent?.includes('Critère obligatoire absent'))!;
+    expect(item).toHaveTextContent('Critère obligatoire absent : Golang, Rust');
+    expect(within(item).getByText('max 75')).toBeInTheDocument();
+    expect(item).not.toHaveTextContent('−');
+  });
+
+  it('shows the over-repeated terms of a keyword stuffing issue', () => {
+    const stuffed: Library = {
+      ...library,
+      entries: [
+        {
+          id: 'exp1',
+          kind: 'experience',
+          facts: { company: 'Acme' },
+          variants: [variant('v1', 'Front', { title: 'Dev', description: ['React', 'React', 'React', 'React', 'React'] })],
+        },
+      ],
+    };
+    renderPanel(cv, stuffed, offer([crit('react', 'React', 'required')]));
+    const item = structureItems().find((li) => li.textContent?.includes('Répétition de mots-clés'))!;
+    expect(item).toHaveTextContent('Répétition de mots-clés : React');
+    expect(within(item).getByText('−5')).toBeInTheDocument();
+  });
+
+  it('offers to switch to a headline that covers the offer title', async () => {
+    const onChange = vi.fn();
+    const lib: Library = {
+      ...library,
+      profile: {
+        ...library.profile,
+        headlines: [...library.profile.headlines, variant('h2', 'Frontend', { title: 'Frontend Engineer', introduction: 'Hi' })],
+      },
+    };
+    renderPanel(cv, lib, { ...offer([crit('react', 'React', 'required')]), title: 'Frontend Engineer' }, onChange);
+    expect(screen.getByText("Titre différent de l'offre")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: "Utiliser l'accroche « Frontend »" }));
+    const next = (onChange.mock.calls[0][0] as (c: Cv) => Cv)(cv);
+    expect(next.headlineVariantId).toBe('h2');
+    expect(next.sections).toBe(cv.sections);
+  });
+
+  it('shows quantification and acronym advice, and hides the section when empty', () => {
+    const lib: Library = {
+      ...library,
+      entries: [
+        {
+          id: 'exp1',
+          kind: 'experience',
+          facts: { company: 'Acme' },
+          variants: [
+            variant('v1', 'Front', {
+              title: 'Dev',
+              description: ['Setup CI/CD', 'Cut build time by 40%', 'Mentored juniors', 'Led 3 releases', 'Wrote docs'],
+            }),
+          ],
+        },
+      ],
+    };
+    const c: Cv = { ...cv, sections: [{ kind: 'experience', items: [{ entryId: 'exp1', variantId: 'v1' }] }] };
+    const ci = { ...crit('ci', 'CI/CD', 'preferred'), synonyms: ['intégration continue'] };
+    const { unmount } = renderPanel(c, lib, offer([ci]));
+    expect(screen.getByText('Conseils')).toBeInTheDocument();
+    expect(screen.getByText('2 puces chiffrées sur 5')).toBeInTheDocument();
+    expect(screen.getByText('Ajouter aussi « intégration continue » (CI/CD)')).toBeInTheDocument();
+    unmount();
+
+    const none: Cv = { ...cv, sections: [{ kind: 'skill', items: [{ entryId: 'sk1', variantId: 'v1' }] }] };
+    renderPanel(none, library, offer([crit('az', 'Azure', 'preferred')]));
+    expect(screen.queryByText('Conseils')).not.toBeInTheDocument();
+  });
 });

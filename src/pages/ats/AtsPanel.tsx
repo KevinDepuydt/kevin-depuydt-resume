@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import type { Cv, Entry, JobOffer, Library } from 'core/model';
-import { scoreCv } from 'core/ats/score';
+import { REQUIRED_MISSING_CAP, scoreCv } from 'core/ats/score';
 import type { CriterionResult, StructureIssue, Suggestion } from 'core/ats/score';
 import type { Zone } from 'core/ats/text';
 import { getDeveloperActivityYears } from 'helpers/dates';
@@ -150,6 +150,15 @@ export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChang
   };
 
   const level = scoreLevel(report.score);
+  const headlineChoices = report.headlineSuggestions.flatMap((id) => {
+    const h = library.profile.headlines.find((v) => v.id === id);
+    return h ? [h] : [];
+  });
+  const showQuantified = report.hints.quantified.total > 0;
+  const acronymHints = report.hints.acronyms.flatMap((a) => {
+    const result = report.results.find((r) => r.criterion.id === a.criterionId);
+    return result ? [{ ...a, label: result.criterion.label }] : [];
+  });
 
   return (
     <Panel>
@@ -210,10 +219,45 @@ export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChang
           <h3 className={HEADING}>Structure</h3>
           <ul aria-label="Structure" className={LIST}>
             {report.issues.map((issue) => (
-              <li key={issue.code} className="flex items-center justify-between gap-2">
-                {ISSUE_LABELS[issue.code]}
-                <Badge variant="secondary">−{issue.penalty}</Badge>
+              <li key={issue.code} className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span>
+                    {issue.details && issue.details.length > 0
+                      ? `${ISSUE_LABELS[issue.code]} : ${issue.details.join(', ')}`
+                      : ISSUE_LABELS[issue.code]}
+                  </span>
+                  <Badge variant="secondary">
+                    {issue.code === 'requiredMissing' ? `max ${REQUIRED_MISSING_CAP}` : `−${issue.penalty}`}
+                  </Badge>
+                </div>
+                {issue.code === 'titleMismatch' &&
+                  headlineChoices.map((h) => (
+                    <Button
+                      key={h.id}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-auto w-full justify-start whitespace-normal py-1 text-left text-xs"
+                      onClick={() => onChange((current) => ({ ...current, headlineVariantId: h.id }))}
+                    >
+                      <Wand2 aria-hidden />
+                      {`Utiliser l'accroche « ${h.name} »`}
+                    </Button>
+                  ))}
               </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {(showQuantified || acronymHints.length > 0) && (
+        <>
+          <h3 className={HEADING}>Conseils</h3>
+          <ul aria-label="Conseils" className={LIST}>
+            {showQuantified && (
+              <li>{`${report.hints.quantified.withNumber} puces chiffrées sur ${report.hints.quantified.total}`}</li>
+            )}
+            {acronymHints.map(({ criterionId, missing, label }) => (
+              <li key={criterionId}>{`Ajouter aussi « ${missing} » (${label})`}</li>
             ))}
           </ul>
         </>
