@@ -8,6 +8,7 @@ export interface CvTextSection {
   zone: Zone;
   kind?: EntryKind;
   entryId?: string;
+  date?: string;
   text: string;
 }
 
@@ -52,6 +53,7 @@ export function cvToSections(cv: ResolvedCv): CvTextSection[] {
         zone: ZONE_BY_KIND[section.kind],
         kind: section.kind,
         entryId: item.entryId,
+        date: typeof item.text.date === 'string' ? item.text.date : undefined,
         text: values.join('\n'),
       });
     }
@@ -80,12 +82,13 @@ export function matchesTerm(haystack: string, term: string): boolean {
   }
 }
 
-export function findCriterion(sections: CvTextSection[], c: AtsCriterion): Zone[] {
+export function matchingSections(sections: CvTextSection[], c: AtsCriterion): CvTextSection[] {
   const terms = [c.label, ...c.synonyms];
+  return sections.filter((section) => terms.some((term) => matchesTerm(section.text, term)));
+}
+
+export function findCriterion(sections: CvTextSection[], c: AtsCriterion): Zone[] {
   const zones: Zone[] = [];
-  for (const section of sections) {
-    if (zones.includes(section.zone)) continue;
-    if (terms.some((term) => matchesTerm(section.text, term))) zones.push(section.zone);
-  }
+  for (const section of matchingSections(sections, c)) if (!zones.includes(section.zone)) zones.push(section.zone);
   return zones;
 }

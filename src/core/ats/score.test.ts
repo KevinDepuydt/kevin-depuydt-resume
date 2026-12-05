@@ -168,4 +168,30 @@ describe('scoreCv', () => {
     const report = scoreCv({ cv: c, library: library(), offer: offer([title]), vars: {} });
     expect(report.results[0].credit).toBe(1);
   });
+
+  describe('recency', () => {
+    const now = new Date(2026, 11, 5);
+    const dated = (id: string, date: string): Entry => ({
+      id,
+      kind: 'experience',
+      facts: {},
+      variants: [variant('v', { date, description: 'Built apps with React' })],
+    });
+    const run = (entries: Entry[]) => {
+      const lib = library();
+      lib.entries = entries;
+      const c = cv({
+        sections: [{ kind: 'experience', items: entries.map((e) => ({ entryId: e.id, variantId: 'v' })) }],
+      });
+      return scoreCv({ cv: c, library: lib, offer: offer([crit('react', 'React', 'required')]), vars: {}, now });
+    };
+
+    it('gives 0.8 credit to a criterion only found in an old experience', () => {
+      expect(run([dated('old', '2012 - 2016')]).results[0].credit).toBe(0.8);
+    });
+
+    it('full credit when one matching experience is recent', () => {
+      expect(run([dated('old', '2012 - 2016'), dated('new', '2024 - Today')]).results[0].credit).toBe(1);
+    });
+  });
 });

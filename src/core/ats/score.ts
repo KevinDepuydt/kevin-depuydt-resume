@@ -1,11 +1,13 @@
 import type { AtsCriterion, Cv, Entry, JobOffer, Library, Variant } from 'core/model';
 import { resolveCv } from 'core/resolve';
-import { cvToSections, findCriterion, matchesTerm } from 'core/ats/text';
-import type { Zone } from 'core/ats/text';
+import { isRecent, RECENCY_YEARS } from 'core/ats/dates';
+import { cvToSections, matchesTerm, matchingSections } from 'core/ats/text';
+import type { CvTextSection, Zone } from 'core/ats/text';
 import { visibleTextFields } from 'core/visibleText';
 
 export const WEIGHTS = { required: 3, preferred: 1 } as const;
-export const CREDITS = { strong: 1, weak: 0.6 } as const;
+export { RECENCY_YEARS };
+export const CREDITS = { strong: 1, weak: 0.6, oldExperience: 0.8 } as const;
 export const PENALTIES = { twoColumns: 10, missingContact: 10, langMismatch: 15, overflow: 5 } as const;
 
 export interface CriterionResult {
@@ -34,10 +36,16 @@ export interface AtsReport {
   suggestions: Suggestion[];
 }
 
-/** Experiences give strong credit; the headline does too, but only for job-title criteria. */
-const creditFor = (zones: Zone[], criterion: AtsCriterion): number => {
-  if (zones.includes('experience')) return CREDITS.strong;
+/**
+ * Recent experiences give strong credit, old ones only `oldExperience`; the headline gives strong
+ * credit too, but only for job-title criteria.
+ */
+const creditFor = (matches: CvTextSection[], criterion: AtsCriterion, now: Date): number => {
+  const zones = matches.map((m) => m.zone);
+  const experiences = matches.filter((m) => m.zone === 'experience');
+  if (experiences.some((m) => isRecent(m.date, now))) return CREDITS.strong;
   if (zones.includes('headline') && criterion.category === 'title') return CREDITS.strong;
+  if (experiences.length > 0) return CREDITS.oldExperience;
   return zones.length > 0 ? CREDITS.weak : 0;
 };
 
@@ -52,14 +60,16 @@ export function scoreCv(input: {
   offer: JobOffer;
   vars: Record<string, string | number>;
   overflowsOnePage?: boolean;
+  now?: Date;
 }): AtsReport {
-  const { cv, library, offer, vars, overflowsOnePage } = input;
+  const { cv, library, offer, vars, overflowsOnePage, now = new Date() } = input;
   const sections = cvToSections(resolveCv(cv, library, vars));
   const criteria = offer.criteria ?? [];
 
   const results: CriterionResult[] = criteria.map((criterion) => {
-    const zones = findCriterion(sections, criterion);
-    return { criterion, zones, credit: creditFor(zones, criterion) };
+    const matches = matchingSections(sections, criterion);
+    const zones = [...new Set(matches.map((m) => m.zone))];
+    return { criterion, zones, credit: creditFor(matches, criterion, now) };
   });
 
   const totalWeight = results.reduce((sum, r) => sum + WEIGHTS[r.criterion.importance], 0);
