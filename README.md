@@ -20,6 +20,8 @@ The resume content is stored in the browser (IndexedDB). On first launch the dat
 - ATS score of a CV against its linked offer (keyword match, structure penalties) with clickable suggestions.
 - Everything is stored in the browser (IndexedDB); no backend.
 
+User guide (in French), covering the app and the Claude Code agent that builds an ATS-optimized CV for an offer: [docs/guide-utilisation.md](docs/guide-utilisation.md).
+
 ## Available Scripts
 
 In the project directory, you can run:
