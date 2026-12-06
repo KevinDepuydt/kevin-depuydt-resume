@@ -6,6 +6,7 @@ describe('cleanOfferTitle', () => {
     ['Lead Dev | Fullstack', 'Lead Dev'],
     ['Senior Front-end Engineer (F/M)', 'Senior Front-end Engineer'],
     ['Développeur Front-end, Bordeaux', 'Développeur Front-end'],
+    ['Développeur React [CDI]', 'Développeur React'],
   ])('%s -> %s', (input, expected) => {
     expect(cleanOfferTitle(input)).toBe(expected);
   });

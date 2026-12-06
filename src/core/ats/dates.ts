@@ -1,6 +1,6 @@
 export const RECENCY_YEARS = 5;
 
-const OPEN_END = /aujourd'?hui|today|present|présent|now|depuis|since|ongoing|en cours/i;
+const OPEN_END = /\b(?:aujourd'?hui|today|present|présent|now|depuis|since|ongoing|en cours)(?![\p{L}])/iu;
 const MONTH_YEAR = /(\d{1,2})\s*\/\s*(\d{4})/;
 const YEAR = /\b(\d{4})\b/;
 

@@ -85,7 +85,7 @@ Rappeler la marche à suivre : Réglages → « Importer un patch » → revue �
 
 Champs : `kind: "cv-factory-patch"`, `schemaVersion: 1`, `createdAt` (ISO), `offerId` (offre existante), `note`, `base: { exportedAt, variantHashes }`, `headlineVariants: Variant[]`, `entryVariants: { entryId, variant: Variant }[]`, `cvs: Cv[]`. Un `Variant` = `{ id, name, content: { fr: {…}, en: {…} } }`. Un `Cv` = `{ id, name, lang, theme, template, showPhoto, headlineVariantId, sections: [{ kind, items: [{ entryId, variantId }] }], offerId, updatedAt }`.
 
-Règles de validation (le patch entier est rejeté sinon) : ids neufs préfixés `ats-`, jamais en double ni déjà existants ; `entryId` existants ; kinds `experience`/`skill`/`softSkill` seulement dans `entryVariants` ; `cv.offerId` = `patch.offerId` ; chaque `headlineVariantId` et chaque `variantId` des sections existe dans l'export ou dans le patch.
+Règles de validation (le patch entier est rejeté sinon) : ids neufs préfixés `ats-`, jamais en double ni déjà existants ; `entryId` existants ; kinds `experience`/`skill`/`softSkill` seulement dans `entryVariants` ; le `kind` de chaque section de CV = celui de l'entrée référencée ; `cv.offerId` = `patch.offerId` ; chaque `headlineVariantId` et chaque `variantId` des sections existe dans l'export ou dans le patch.
 
 Exemple complet (offre « Développeur React Senior (H/F) - CDI - Bordeaux », données du seed) :
 
@@ -135,12 +135,12 @@ Exemple complet (offre « Développeur React Senior (H/F) - CDI - Bordeaux », d
             "date": "07/2024 - Aujourd'hui",
             "type": "CDI",
             "location": "Bidart",
-            "technologies": "React, TypeScript, SPFx, SharePoint Online, services Azure, agents IA",
+            "technologies": "React, TypeScript, SharePoint Framework (SPFx), SharePoint Online, services Azure, agents IA",
             "description": "",
             "context": "Applications web sur mesure dans SharePoint Online et l'écosystème M365.",
             "details": [
-              "Développement en React et TypeScript (SPFx) d'applications et de composants SharePoint Online pour des grands comptes de l'aéronautique et de l'automobile, de l'architecture à la mise en production.",
-              "R&D sur un framework d'intelligence artificielle (IA) qui centralise la connaissance d'une organisation et la met à disposition de ses agents IA."
+              "Développement en React et TypeScript d'applications et de composants SharePoint Online pour des grands comptes de l'aéronautique et de l'automobile, de l'architecture à la mise en production.",
+              "Recherche et développement (R&D) sur un framework d'intelligence artificielle (IA) qui centralise la connaissance d'une organisation et la met à disposition de ses agents IA."
             ]
           },
           "en": {
@@ -148,12 +148,12 @@ Exemple complet (offre « Développeur React Senior (H/F) - CDI - Bordeaux », d
             "date": "07/2024 - Today",
             "type": "Permanent contract",
             "location": "Bidart, France",
-            "technologies": "React, TypeScript, SPFx, SharePoint Online, Azure services, AI agents",
+            "technologies": "React, TypeScript, SharePoint Framework (SPFx), SharePoint Online, Azure services, AI agents",
             "description": "",
             "context": "Custom web applications in SharePoint Online and the M365 ecosystem.",
             "details": [
-              "Built React and TypeScript (SPFx) applications and components for SharePoint Online for large aerospace and automotive companies, from architecture to production release.",
-              "Researched and built an artificial intelligence (AI) framework that centralizes an organization's knowledge and makes it available to its AI agents."
+              "Built React and TypeScript applications and components for SharePoint Online for large aerospace and automotive companies, from architecture to production release.",
+              "Carried out R&D on an artificial intelligence (AI) framework that centralizes an organization's knowledge and makes it available to its AI agents."
             ]
           }
         }

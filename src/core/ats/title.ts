@@ -4,9 +4,9 @@ import { STOPWORDS } from 'core/ats/stopwords';
 const GENDER_MARK = /\b[hfmx]\s*\/\s*[hfmx](?:\s*\/\s*[hfmx])?\b/gi;
 const SEPARATORS = /\s[-–—]\s|[|,–—:;]/;
 
-/** Keeps the job title of an offer heading: drops gender marks, parentheses, contract and location. */
+/** Keeps the job title of an offer heading: drops gender marks, parentheses or brackets, contract and location. */
 export function cleanOfferTitle(title: string): string {
-  const withoutNoise = title.replace(/\([^)]*\)/g, ' ').replace(GENDER_MARK, ' ');
+  const withoutNoise = title.replace(/\([^)]*\)|\[[^\]]*\]/g, ' ').replace(GENDER_MARK, ' ');
   return withoutNoise.split(SEPARATORS)[0].replace(/\s+/g, ' ').trim();
 }
 

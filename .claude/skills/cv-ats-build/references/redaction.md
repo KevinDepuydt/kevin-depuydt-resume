@@ -33,7 +33,7 @@ Champs d'une variante `experience` (dans `content.fr` et `content.en`) : `title`
 
 - Reprendre le **terme exact de l'offre** quand l'expérience le justifie, **une fois, en contexte** (dans une puce qui le prouve), sans le répéter. Au-delà de 3 occurrences d'un terme de critère dans la prose (accroche + expériences), le score déterministe applique la pénalité « bourrage ».
 - Sigle + forme longue à la première occurrence : « intégration continue (CI/CD) », « Single Page Application (SPA) ».
-- La ligne `technologies` et les compétences ne comptent pas comme prose : y lister une techno n'est pas du bourrage, mais une techno seulement listée n'a pas de date pour un parseur. Une compétence clé de l'offre doit apparaître dans une puce d'une expérience récente.
+- La ligne `technologies` et les compétences ne comptent pas comme prose : y lister une techno n'est pas du bourrage, mais pour un vrai parseur une techno seulement listée est faiblement datée (notre scorer, lui, crédite la ligne `technologies` d'une expérience comme de l'expérience ; une preuve dans une puce reste préférable). Une compétence clé de l'offre doit apparaître dans une puce d'une expérience récente si une expérience récente le prouve.
 
 ## Accroche (variante de `profile.headlines`)
 
@@ -64,14 +64,14 @@ Le seed n'a pas de dossier : ces exemples n'utilisent que ce que dit la variante
 
 ### Exemple 1 — offre « Développeur React Senior »
 
-Avant (puce existante, 31 mots, sans technologie, verbe dilué) :
+Avant (puce existante, 27 mots, sans technologie, verbe dilué) :
 
 > Conception, architecture et développement d'application web et de composants sur-mesure pour SharePoint Online, afin de répondre aux besoins variés de grandes entreprises du secteur aéronautique et automobile.
 
 Après :
 
-- fr : « Développement en React et TypeScript (SPFx) d'applications et de composants SharePoint Online pour des grands comptes de l'aéronautique et de l'automobile, de l'architecture à la mise en production. »
-- en : « Built React and TypeScript (SPFx) applications and components for SharePoint Online for large aerospace and automotive companies, from architecture to production release. »
+- fr : « Développement en React et TypeScript d'applications et de composants SharePoint Online pour des grands comptes de l'aéronautique et de l'automobile, de l'architecture à la mise en production. »
+- en : « Built React and TypeScript applications and components for SharePoint Online for large aerospace and automotive companies, from architecture to production release. »
 
 Pourquoi : termes exacts de l'offre (React, TypeScript) une fois, en contexte ; périmètre (SharePoint Online, grands comptes, secteurs) ; effet visible tiré de la description (« de l'architecture à la mise en production ») au lieu d'un chiffre inventé.
 
@@ -83,7 +83,7 @@ Avant (extrait de `description`, qui masque `context` + `details` à l'impressio
 
 Après (`description` vidée, puce dans `details`) :
 
-- fr : « R&D sur un framework d'intelligence artificielle (IA) qui centralise la connaissance d'une organisation et la met à disposition de ses agents IA. »
-- en : « Researched and built an artificial intelligence (AI) framework that centralizes an organization's knowledge and makes it available to its AI agents. »
+- fr : « Recherche et développement (R&D) sur un framework d'intelligence artificielle (IA) qui centralise la connaissance d'une organisation et la met à disposition de ses agents IA. »
+- en : « Carried out R&D on an artificial intelligence (AI) framework that centralizes an organization's knowledge and makes it available to its AI agents. »
 
 À ne pas écrire : « Conception d'un framework IA innovant ayant réduit de 40 % le temps de recherche documentaire. » (superlatif creux et chiffre absent du dossier).

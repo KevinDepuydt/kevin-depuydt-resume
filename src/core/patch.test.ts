@@ -124,6 +124,11 @@ describe('validatePatch', () => {
     p.cvs[0] = { ...p.cvs[0], offerId: 'other' };
     expect(validatePatch(p, state).errors.join('\n')).toContain('ats-cv1');
   });
+  it('rejects a cv section whose kind differs from the entry kind', () => {
+    const p = makePatch();
+    p.cvs[0] = { ...p.cvs[0], sections: [{ kind: 'skill', items: [{ entryId: 'exp1', variantId: 'v1' }] }] };
+    expect(validatePatch(p, state).errors.join('\n')).toContain('exp1');
+  });
   it('rejects dangling references in cvs', () => {
     const p = makePatch();
     p.cvs[0] = {

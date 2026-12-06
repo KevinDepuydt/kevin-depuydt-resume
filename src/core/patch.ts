@@ -129,6 +129,9 @@ export function validatePatch(
           errors.push(`CV ${cv.id} : entrée introuvable : ${entryId}`);
           continue;
         }
+        if (entry.kind !== section.kind) {
+          errors.push(`CV ${cv.id} : la section ${section.kind} référence l'entrée ${entryId} de type ${entry.kind}`);
+        }
         const inBase = entry.variants.some((v) => v.id === variantId);
         const inPatch = patch.entryVariants.some((p) => p.entryId === entryId && p.variant.id === variantId);
         if (!inBase && !inPatch) {

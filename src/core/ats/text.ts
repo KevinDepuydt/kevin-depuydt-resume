@@ -86,7 +86,7 @@ export function countTerm(haystack: string, term: string): number {
 
 export const matchesTerm = (haystack: string, term: string): boolean => countTerm(haystack, term) > 0;
 
-const asLines = (value: string | string[] | undefined): string[] =>
+export const asLines = (value: string | string[] | undefined): string[] =>
   value === undefined ? [] : Array.isArray(value) ? value : [value];
 
 /** Running text a recruiter reads: headline introduction plus printed experience description/context/details. */

@@ -12,27 +12,27 @@ const USAGE = `Usage:
   npm run ats -- score <export> --cv <id> --offer <id> [--patch <file>]
   npm run ats -- hash <export> --entry <entryId|headline> --variant <id>`;
 
-const { positionals, values } = parseArgs({
-  allowPositionals: true,
-  options: {
-    cv: { type: 'string' },
-    offer: { type: 'string' },
-    patch: { type: 'string' },
-    entry: { type: 'string' },
-    variant: { type: 'string' },
-  },
-});
-const [command, file] = positionals;
-
 const need = (value: string | undefined, flag: string): string => {
   if (!value) throw new Error(`Option manquante : --${flag}\n${USAGE}`);
   return value;
 };
 
-async function loadState(): Promise<CliState> {
+const parseCli = () =>
+  parseArgs({
+    allowPositionals: true,
+    options: {
+      cv: { type: 'string' },
+      offer: { type: 'string' },
+      patch: { type: 'string' },
+      entry: { type: 'string' },
+      variant: { type: 'string' },
+    },
+  });
+
+async function loadState(file: string | undefined, patchFile: string | undefined): Promise<CliState> {
   const state = await parse(readFileSync(need(file, 'export'), 'utf8'));
-  if (!values.patch) return state;
-  const patch = parsePatch(readFileSync(values.patch, 'utf8'));
+  if (!patchFile) return state;
+  const patch = parsePatch(readFileSync(patchFile, 'utf8'));
   for (const id of validatePatch(patch, state).staleVariants) {
     console.error(`Avertissement : la variante ${id} a changé depuis la base du patch`);
   }
@@ -42,15 +42,18 @@ async function loadState(): Promise<CliState> {
 const print = (data: unknown) => console.log(JSON.stringify(data, null, 2));
 
 async function main(): Promise<void> {
+  const { positionals, values } = parseCli();
+  const [command, file] = positionals;
+  const load = () => loadState(file, values.patch);
   switch (command) {
     case 'list':
-      return print(listSummary(await loadState()));
+      return print(listSummary(await load()));
     case 'text':
-      return console.log(cvPlainText(await loadState(), need(values.cv, 'cv')));
+      return console.log(cvPlainText(await load(), need(values.cv, 'cv')));
     case 'score':
-      return print(cvReport(await loadState(), need(values.cv, 'cv'), need(values.offer, 'offer'), new Date()));
+      return print(cvReport(await load(), need(values.cv, 'cv'), need(values.offer, 'offer'), new Date()));
     case 'hash': {
-      const state = await loadState();
+      const state = await load();
       const entryId = need(values.entry, 'entry');
       const variantId = need(values.variant, 'variant');
       const variants: Variant[] | undefined =

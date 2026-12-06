@@ -81,7 +81,7 @@ Si une réponse n'est pas un JSON valide, relancer ce seul sous-agent une fois ;
 Compact, en français :
 
 ```text
-Score déterministe : 68/100 (mots-clés 80, plafonné à 75 : non) · similarité TF-IDF 0,21 · 512 mots, 41 lignes
+Score déterministe : 70/100 (mots-clés 80, plafonné à 75 : non) · similarité TF-IDF 0,21 · 512 mots, 41 lignes
 Pénalités : titleMismatch −5, keywordStuffing −5 (React)
 Conseils : 2/9 puces chiffrées ; sigle sans forme longue : CI/CD → « intégration continue »
 

@@ -165,8 +165,15 @@ describe('AtsPanel', () => {
     renderPanel(cv, library, offer([crit('go', 'Golang', 'required'), crit('rust', 'Rust', 'required')]));
     const item = structureItems().find((li) => li.textContent?.includes('Critère obligatoire absent'))!;
     expect(item).toHaveTextContent('Critère obligatoire absent : Golang, Rust');
-    expect(within(item).getByText('max 75')).toBeInTheDocument();
+    expect(within(item).queryByText('max 75')).not.toBeInTheDocument();
     expect(item).not.toHaveTextContent('−');
+  });
+
+  it('shows the max 75 badge only when the score was actually capped', () => {
+    const reacts = ['r1', 'r2', 'r3', 'r4'].map((id) => crit(id, 'React', 'required'));
+    renderPanel(cv, library, { ...offer([...reacts, crit('go', 'Golang', 'required')]), title: 'Developer' });
+    const item = structureItems().find((li) => li.textContent?.includes('Critère obligatoire absent'))!;
+    expect(within(item).getByText('max 75')).toBeInTheDocument();
   });
 
   it('shows the over-repeated terms of a keyword stuffing issue', () => {

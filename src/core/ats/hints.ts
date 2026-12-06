@@ -1,6 +1,6 @@
 import type { AtsCriterion } from 'core/model';
 import type { ResolvedCv } from 'core/resolve';
-import { countTerm, cvToSections } from 'core/ats/text';
+import { asLines, countTerm, cvToSections } from 'core/ats/text';
 import { visibleTextFields } from 'core/visibleText';
 
 export interface AtsHints {
@@ -11,9 +11,6 @@ export interface AtsHints {
 }
 
 const ACRONYM = /^[A-Z0-9][A-Z0-9/&.-]{1,7}$/;
-
-const asLines = (value: string | string[] | undefined): string[] =>
-  value === undefined ? [] : Array.isArray(value) ? value : [value];
 
 function experienceBullets(cv: ResolvedCv): string[] {
   const bullets: string[] = [];

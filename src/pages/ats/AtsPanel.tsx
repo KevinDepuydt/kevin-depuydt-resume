@@ -226,9 +226,11 @@ export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChang
                       ? `${ISSUE_LABELS[issue.code]} : ${issue.details.join(', ')}`
                       : ISSUE_LABELS[issue.code]}
                   </span>
-                  <Badge variant="secondary">
-                    {issue.code === 'requiredMissing' ? `max ${REQUIRED_MISSING_CAP}` : `−${issue.penalty}`}
-                  </Badge>
+                  {issue.code === 'requiredMissing' ? (
+                    report.capped && <Badge variant="secondary">{`max ${REQUIRED_MISSING_CAP}`}</Badge>
+                  ) : (
+                    <Badge variant="secondary">{`−${issue.penalty}`}</Badge>
+                  )}
                 </div>
                 {issue.code === 'titleMismatch' &&
                   headlineChoices.map((h) => (
