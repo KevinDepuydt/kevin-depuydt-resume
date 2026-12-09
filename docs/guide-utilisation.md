@@ -136,6 +136,10 @@ Le message **« Le CV dépasse une page »** apparaît quand le contenu déborde
 
 La qualité du score dépend de ces critères : prends deux minutes pour les vérifier.
 
+### Générer un CV pour l'offre
+
+Le bouton **Générer un CV pour l'offre** (fiche de l'offre, clé API et critères requis) demande confirmation, puis Claude écrit de nouvelles variantes (accroche, expériences, compétences) tirées de ta bibliothèque et de tes dossiers, et un CV lié à l'offre. Une fenêtre affiche la progression (lecture de la bibliothèque, jusqu'à 3 tours de score, finalisation) ; **Annuler** l'interrompt sans rien écrire. À la fin, la fenêtre de revue montre les textes ajoutés et le CV créé : rien n'est enregistré avant **Appliquer**. Les données sont revalidées au moment de la revue : si tu les as modifiées pendant la génération, un avertissement apparaît. En cas d'échec, tu peux **réessayer** ou **Télécharger le patch** pour l'importer plus tard (Réglages → « Importer un patch »). Fermer un CV généré non appliqué demande confirmation. Chaque génération coûte plusieurs appels au modèle choisi dans **Réglages**.
+
 ## 6. Le score ATS
 
 Un ATS (logiciel de tri de candidatures) lit le CV en texte brut et cherche les termes de l'offre. Le score de l'app imite ce tri de façon **déterministe** : même CV, même offre, même score.
@@ -201,7 +205,13 @@ L'onglet **Assistant** de la page de composition ouvre une discussion avec Claud
 
 **Nouvelle discussion** (icône en haut du panneau) archive la discussion actuelle et en commence une vide ; les propositions déjà appliquées restent en place. Il y a une discussion active par CV, conservée dans le navigateur ; elle n'est **pas** incluse dans l'export, et un import complet supprime les discussions des CV absents du fichier importé.
 
-**Coût.** Chaque message déclenche plusieurs appels au modèle choisi dans **Réglages** (lecture du CV, calcul de score, propositions : jusqu'à 8 appels d'outils par message), facturés sur ta clé API.
+**Améliorer pour l'offre.** Quand le CV est lié à une offre, une icône étincelle « Améliorer pour l'offre » apparaît sur chaque élément du panneau des sections et sur l'accroche : elle ouvre l'assistant et lui envoie la demande. Sans offre liée, l'icône est désactivée et indique pourquoi.
+
+**Nouvelles entrées.** L'assistant peut proposer d'ajouter une compétence, une expérience, etc. à la bibliothèque (avec, pour une expérience ou une formation, un dossier). Si une entrée équivalente existe déjà, elle est réutilisée plutôt que dupliquée.
+
+**Évaluer.** Dans le panneau ATS, **Évaluer** (CV lié à une offre) fait juger le CV par 5 recruteurs simulés indépendants puis une synthèse. La carte d'évaluation donne la moyenne, l'écart-type, le min et le max, l'accord par critère requis (prouvé / mentionné / absent) et les améliorations récurrentes, que tu peux envoyer à l'assistant. « Évaluation instable » signale un écart-type supérieur à 10 ; « n sur total » indique des réponses invalides écartées. Le panneau ATS rappelle la dernière évaluation (« Recruteurs : moyenne ± écart-type »). L'assistant peut aussi suggérer de lancer une évaluation.
+
+**Coût.** Chaque message déclenche plusieurs appels au modèle choisi dans **Réglages** (lecture du CV, calcul de score, propositions : jusqu'à 8 appels d'outils par message), facturés sur ta clé API. Une évaluation fait 6 appels (5 recruteurs + une synthèse) ; une génération de CV en fait plusieurs.
 
 ## 7. Imprimer en PDF
 

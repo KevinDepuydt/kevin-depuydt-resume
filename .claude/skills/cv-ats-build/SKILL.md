@@ -5,6 +5,8 @@ description: Construit pour Kevin un CV optimisé ATS pour une offre d'emploi, s
 
 # Construire un CV ATS pour une offre
 
+> La même fonction existe dans l'app (page Offres, « Générer un CV pour l'offre »). Ce skill reste la manière de travailler sur un fichier d'export.
+
 Le travail se fait sur un **fichier d'export** ; le résultat est un **patch** (`.ats/patches/…`) que Kevin relit et applique dans l'app (Réglages → « Importer un patch »). La base de Kevin n'est jamais modifiée directement.
 
 ## Anti-objectifs : échec même si le score monte

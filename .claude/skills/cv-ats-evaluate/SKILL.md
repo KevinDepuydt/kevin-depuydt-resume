@@ -5,6 +5,8 @@ description: Évalue un CV de Kevin face à une offre d'emploi avec le score ATS
 
 # Évaluer un CV pour une offre
 
+> La même fonction existe dans l'app (bouton « Évaluer » du panneau ATS). Ce skill reste la manière de travailler sur un fichier d'export.
+
 Deux mesures complémentaires :
 
 - le **score déterministe** de l'app (même code que le panneau ATS), via le CLI ;
