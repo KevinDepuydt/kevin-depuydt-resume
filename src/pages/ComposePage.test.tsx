@@ -133,4 +133,13 @@ describe('ComposePage', () => {
     expect(select).toBeVisible();
     await waitFor(() => expect(select).toHaveFocus());
   });
+
+  it('shows the Score ATS and Assistant tabs, Score ATS selected by default', async () => {
+    renderPage();
+    const ats = await screen.findByRole('tab', { name: 'Score ATS' });
+    const assistant = screen.getByRole('tab', { name: 'Assistant' });
+    expect(ats).toHaveAttribute('aria-selected', 'true');
+    expect(assistant).toHaveAttribute('aria-selected', 'false');
+    expect(ats.closest('aside')).toHaveAttribute('data-screen-only');
+  });
 });

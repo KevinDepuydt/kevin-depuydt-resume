@@ -6,7 +6,7 @@ import type { Entry } from 'core/model';
 import { db } from 'db/db';
 import EntryEditor from 'pages/library/EntryEditor';
 import { DOSSIER_TEMPLATE } from 'pages/library/fields';
-import { saveEntry } from 'db/repository';
+import { saveCv, saveEntry } from 'db/repository';
 
 function Harness({ id }: { id: string }) {
   const entry = useLiveQuery(() => db.entries.get(id), [id]);
@@ -102,4 +102,24 @@ describe('EntryEditor', () => {
       await waitFor(async () => expect((await db.entries.get('e1'))!.variants.map((v) => v.id)).toEqual(['v2']));
     });
   });
+
+  it('shows the CV a dedicated variant belongs to', async () => {
+    await saveCv({
+      id: 'cv1', name: 'CV Kafka', lang: 'fr', theme: 'default', template: 'modern', showPhoto: false,
+      headlineVariantId: 'h1', sections: [], updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    await saveEntry({
+      ...skill({ fr: { label: 'a' }, en: { label: 'b' } }),
+      variants: [
+        { id: 'v1', name: 'par défaut', content: { fr: { label: 'a' }, en: { label: 'b' } } },
+        { id: 'v2', name: 'dédiée', cvId: 'cv1', content: { fr: { label: 'a' }, en: { label: 'b' } } },
+        { id: 'v3', name: 'orpheline', cvId: 'gone', content: { fr: { label: 'a' }, en: { label: 'b' } } },
+      ],
+    });
+    render(<Harness id="e1" />);
+    expect(await screen.findByText('CV : CV Kafka')).toBeInTheDocument();
+    expect(screen.getByText('CV supprimé')).toBeInTheDocument();
+    expect(screen.getAllByText(/^CV/)).toHaveLength(2);
+  });
 });
+

@@ -3,10 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, ChevronDown, Link2, Printer, SlidersHorizontal } from 'lucide-react';
 import type { Cv, EntryKind, JobOffer, Library } from 'core/model';
 import { resolveCv } from 'core/resolve';
-import { useCv, useLibrary, useOffer, useOffers } from 'db/hooks';
+import { useCv, useCvs, useLibrary, useOffer, useOffers } from 'db/hooks';
 import { updateCv } from 'db/repository';
 import { getDeveloperActivityYears } from 'helpers/dates';
 import IconAction from 'components/page/IconAction';
+import AssistantPanel from 'pages/assistant/AssistantPanel';
 import AtsPanel from 'pages/ats/AtsPanel';
 import { moveSection } from 'pages/compose/compose';
 import CvSettingsBar, { OFFER_SELECT_ID } from 'pages/compose/CvSettingsBar';
@@ -18,6 +19,7 @@ import CvDocument from 'templates/CvDocument';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const KIND_TITLES = Object.fromEntries(KIND_TABS.map(({ kind, label }) => [kind, label])) as Record<EntryKind, string>;
 
@@ -35,22 +37,25 @@ export default function ComposePage() {
   const { id = '' } = useParams();
   const cv = useCv(id);
   const library = useLibrary();
+  const cvs = useCvs();
   const offers = useOffers();
   const offer = useOffer(cv?.offerId ?? '');
 
   if (cv === null) return <CvNotFound />;
-  if (!cv || !library) return <p>Chargement…</p>;
-  return <Workspace cv={cv} library={library} offers={offers ?? []} offer={offer} />;
+  if (!cv || !library || !cvs) return <p>Chargement…</p>;
+  return <Workspace cv={cv} library={library} cvs={cvs} offers={offers ?? []} offer={offer} />;
 }
 
 interface WorkspaceProps {
   cv: Cv;
   library: Library;
+  /** Every CV, for the assistant (proposals may touch variants dedicated to other CVs). */
+  cvs: Cv[];
   offers: JobOffer[];
   offer: JobOffer | null | undefined;
 }
 
-function Workspace({ cv, library, offers, offer }: WorkspaceProps) {
+function Workspace({ cv, library, cvs, offers, offer }: WorkspaceProps) {
   const [overflows, setOverflows] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [warningsOpen, setWarningsOpen] = useState(true);
@@ -177,26 +182,38 @@ function Workspace({ cv, library, offers, offer }: WorkspaceProps) {
         data-screen-only
         className="border-t bg-background p-4 @min-[1150px]:overflow-y-auto @min-[1150px]:border-t-0 @min-[1150px]:border-l"
       >
-        {cv.offerId ? (
-          <AtsPanel cv={cv} library={library} offer={offer} overflowsOnePage={overflows} onChange={save} />
-        ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Link2 className="size-4" />
-                Lier une offre
-              </CardTitle>
-              <CardDescription>
-                Liez une offre d'emploi pour obtenir un score ATS et des suggestions d'amélioration.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button variant="outline" size="sm" onClick={linkOffer}>
-                Lier une offre
-              </Button>
-            </CardContent>
-          </Card>
-        )}
+        <Tabs defaultValue="ats">
+          <TabsList className="w-full">
+            <TabsTrigger value="ats">Score ATS</TabsTrigger>
+            <TabsTrigger value="assistant">Assistant</TabsTrigger>
+          </TabsList>
+          <TabsContent value="ats">
+            {cv.offerId ? (
+              <AtsPanel cv={cv} library={library} offer={offer} overflowsOnePage={overflows} onChange={save} />
+            ) : (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Link2 className="size-4" />
+                    Lier une offre
+                  </CardTitle>
+                  <CardDescription>
+                    Liez une offre d'emploi pour obtenir un score ATS et des suggestions d'amélioration.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button variant="outline" size="sm" onClick={linkOffer}>
+                    Lier une offre
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+          {/* Kept mounted so a turn in progress survives switching tabs. */}
+          <TabsContent value="assistant" forceMount className="data-[state=inactive]:hidden">
+            <AssistantPanel key={cv.id} cv={cv} library={library} cvs={cvs} offer={offer} />
+          </TabsContent>
+        </Tabs>
       </aside>
       </div>
     </div>

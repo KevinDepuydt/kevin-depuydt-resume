@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import IconAction from 'components/page/IconAction';
 import type { Variant } from 'core/model';
+import { useCvs } from 'db/hooks';
 import DraftField from 'pages/library/DraftField';
 
 interface VariantBarProps {
@@ -27,6 +28,13 @@ export default function VariantBar({
   onDelete,
 }: VariantBarProps) {
   const selected = variants.find((v) => v.id === selectedId);
+  const cvs = useCvs();
+  /** Badge of a variant dedicated to one CV; nothing while the CVs are loading. */
+  const cvLabel = (cvId: string) => {
+    if (!cvs) return null;
+    const cv = cvs.find((c) => c.id === cvId);
+    return cv ? `CV : ${cv.name}` : 'CV supprimé';
+  };
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -43,6 +51,7 @@ export default function VariantBar({
                 )}
               >
                 {v.name}
+                {v.cvId && cvLabel(v.cvId) && <Badge variant="secondary">{cvLabel(v.cvId)}</Badge>}
                 {isMissingTranslation(v) && <Badge variant="outline">Traduction manquante</Badge>}
               </button>
             </li>
