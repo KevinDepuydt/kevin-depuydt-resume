@@ -116,6 +116,26 @@ describe('GenerateCvDialog', () => {
     expect(input.library.entries.length).toBeGreaterThan(0);
   });
 
+  it('Escape during the generation neither cancels nor closes; the close cross is hidden', async () => {
+    const pending = deferred<CvPatch>();
+    let signal: AbortSignal | undefined;
+    vi.mocked(runGeneration).mockImplementation(async (input: GenerationInput) => {
+      signal = input.signal;
+      input.onProgress?.({ step: 'reading' });
+      return pending.promise;
+    });
+    renderEditor();
+    await startGeneration();
+    const dialog = within(await screen.findByRole('dialog'));
+    await dialog.findByText('Lecture de la bibliothèque…');
+    userEvent.keyboard('{Escape}');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(signal?.aborted).toBe(false);
+    expect(dialog.queryByRole('button', { name: 'Fermer' })).not.toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Annuler' })).toBeInTheDocument();
+  });
+
   it('cancels: aborts the signal, closes and writes nothing', async () => {
     const pending = deferred<CvPatch>();
     let signal: AbortSignal | undefined;

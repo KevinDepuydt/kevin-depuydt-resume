@@ -167,8 +167,14 @@ export default function GenerateCvDialog({ offer, apiKey, model, onClose }: Prop
 
   const running = phase.kind === 'running';
   return (
-    <Dialog open onOpenChange={(open) => !open && cancel()}>
-      <DialogContent className="sm:max-w-md">
+    // While the generation runs only « Annuler » stops it: Escape, an overlay click or a close cross would drop paid calls.
+    <Dialog open onOpenChange={(open) => !open && !running && cancel()}>
+      <DialogContent
+        className="sm:max-w-md"
+        showCloseButton={!running}
+        onEscapeKeyDown={(e) => running && e.preventDefault()}
+        onInteractOutside={(e) => running && e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>Génération du CV</DialogTitle>
           <DialogDescription>{offer.title}</DialogDescription>
