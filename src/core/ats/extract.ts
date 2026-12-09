@@ -85,7 +85,7 @@ function defaultClient(apiKey: string): MessagesClient {
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
 }
 
-function toExtractionError(error: unknown): ExtractionError {
+export function toExtractionError(error: unknown): ExtractionError {
   if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
     return new ExtractionError('auth', error.message);
   }
