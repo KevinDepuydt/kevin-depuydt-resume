@@ -12,7 +12,7 @@ import rules from '../../../.claude/skills/cv-ats-build/references/redaction.md?
 
 export const NO_API_KEY_MESSAGE = 'Clé API manquante : ajoutez-la dans les Réglages';
 export const LIMIT_MESSAGE = "J'ai atteint la limite de 8 actions pour ce message ; dis-moi si je continue.";
-const STORAGE_ERROR = "Échec de l'enregistrement de la discussion";
+export const STORAGE_ERROR = "Échec de l'enregistrement de la discussion";
 
 const ERROR_MESSAGES: Record<ExtractionErrorKind, string> = {
   noApiKey: NO_API_KEY_MESSAGE,
@@ -22,7 +22,8 @@ const ERROR_MESSAGES: Record<ExtractionErrorKind, string> = {
   invalidResponse: 'Réponse inattendue du modèle',
 };
 
-function errorText(error: unknown): string {
+/** French copy of an API or engine error, stored as a `role: 'error'` message. */
+export function errorText(error: unknown): string {
   if (!(error instanceof ExtractionError)) {
     return `Erreur inattendue : ${error instanceof Error ? error.message : String(error)}`;
   }
@@ -63,6 +64,9 @@ export default function useAssistant(cv: Cv, state: AssistantState, offer: JobOf
       const assistantText = (text: string): ChatMessage => ({ id: newId(), role: 'assistant', text, createdAt: stamp() });
       const pendingProposals = (proposals: Proposal[]): ChatMessage[] =>
         proposals.map((proposal) => ({ id: newId(), role: 'proposal', proposal, status: 'pending', createdAt: stamp() }));
+      let evaluationSuggested = false;
+      const suggestion = (): ChatMessage[] =>
+        evaluationSuggested ? [{ id: newId(), role: 'evaluationSuggestion', createdAt: stamp() }] : [];
       try {
         const history = (await getActiveConversation(cvId))?.messages ?? [];
         // Persisted before the API call, so the message survives an error.
@@ -91,16 +95,21 @@ export default function useAssistant(cv: Cv, state: AssistantState, offer: JobOf
               setStreamingText((current) => current + delta);
             },
             onProposal: (proposal) => partialProposals.push(proposal),
+            onEvaluationSuggested: () => {
+              evaluationSuggested = true;
+            },
           });
           replies = [
             ...(result.text.trim() ? [assistantText(result.text)] : []),
             ...pendingProposals(result.proposals),
+            ...suggestion(),
             ...(result.stoppedAtLimit ? [assistantText(LIMIT_MESSAGE)] : []),
           ];
         } catch (error) {
           replies = [
             ...(partialText.trim() ? [assistantText(partialText)] : []),
             ...pendingProposals(partialProposals),
+            ...suggestion(),
             { id: newId(), role: 'error', text: errorText(error), createdAt: stamp() },
           ];
         }

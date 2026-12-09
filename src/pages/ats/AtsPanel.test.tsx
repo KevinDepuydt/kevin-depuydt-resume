@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { AtsCriterion, Cv, Entry, JobOffer, Library } from 'core/model';
+import type { EvaluationResult } from 'core/assistant/evaluate';
 import AtsPanel from 'pages/ats/AtsPanel';
+import type { EvaluationHandle } from 'pages/assistant/useEvaluation';
 
 const variant = (id: string, name: string, fr: Record<string, string | string[]>) => ({
   id,
@@ -239,5 +241,60 @@ describe('AtsPanel', () => {
     const none: Cv = { ...cv, sections: [{ kind: 'skill', items: [{ entryId: 'sk1', variantId: 'v1' }] }] };
     renderPanel(none, library, offer([crit('az', 'Azure', 'preferred')]));
     expect(screen.queryByText('Conseils')).not.toBeInTheDocument();
+  });
+
+  const latest: EvaluationResult = {
+    n: 5,
+    total: 5,
+    mean: 58.8,
+    stdDev: 3.7,
+    min: 55,
+    max: 64,
+    unstable: false,
+    criteria: [],
+    signals: [],
+    improvements: [],
+    evaluatedAt: '2026-12-09T10:00:00.000Z',
+  };
+  const handle = (over: Partial<EvaluationHandle> = {}): EvaluationHandle => ({
+    running: false,
+    progress: null,
+    start: vi.fn(async () => {}),
+    latest: undefined,
+    confirmDialog: null,
+    ...over,
+  });
+  const renderWithEvaluation = (evaluation: EvaluationHandle) =>
+    render(
+      <MemoryRouter>
+        <AtsPanel
+          cv={cv}
+          library={library}
+          offer={offer([crit('react', 'React', 'required')])}
+          overflowsOnePage={false}
+          onChange={vi.fn()}
+          evaluation={evaluation}
+        />
+      </MemoryRouter>,
+    );
+
+  it('shows the latest recruiter evaluation under the score', () => {
+    renderWithEvaluation(handle({ latest }));
+    expect(screen.getByText('Recruteurs : 58,8 ± 3,7 (9 déc.)')).toBeInTheDocument();
+  });
+
+  it('« Évaluer » starts an evaluation, and is unavailable while one runs', async () => {
+    const idle = handle();
+    const { unmount } = renderWithEvaluation(idle);
+    expect(screen.queryByText(/Recruteurs :/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Évaluer' }));
+    expect(idle.start).toHaveBeenCalledTimes(1);
+    unmount();
+
+    const busy = handle({ running: true, progress: { done: 2, total: 5 } });
+    renderWithEvaluation(busy);
+    expect(screen.getByText('Évaluation : 2/5 recruteurs…')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Évaluer' }));
+    expect(busy.start).not.toHaveBeenCalled();
   });
 });

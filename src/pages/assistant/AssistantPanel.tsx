@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2, MessageSquarePlus, Send } from 'lucide-react';
+import { ClipboardCheck, Loader2, MessageSquarePlus, Send } from 'lucide-react';
 import useConfirm from 'components/confirm/useConfirm';
 import IconAction from 'components/page/IconAction';
 import type { Cv, JobOffer, Library } from 'core/model';
@@ -8,8 +8,11 @@ import type { ChatMessage } from 'core/assistant/conversation';
 import { proposalTarget } from 'core/assistant/preview';
 import type { AssistantState, Proposal, ProposalPart } from 'core/assistant/proposal';
 import { getDeveloperActivityYears } from 'helpers/dates';
+import { useAssistantBridge } from 'pages/assistant/AssistantBridge';
+import EvaluationCard, { progressText, treatMessage } from 'pages/assistant/EvaluationCard';
 import ProposalCard from 'pages/assistant/ProposalCard';
 import useAssistant, { NO_API_KEY_MESSAGE } from 'pages/assistant/useAssistant';
+import { evaluationUnavailable, type EvaluationHandle } from 'pages/assistant/useEvaluation';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
@@ -19,6 +22,8 @@ interface AssistantPanelProps {
   library: Library;
   cvs: Cv[];
   offer: JobOffer | null | undefined;
+  /** Recruiter evaluations of this CV, shared with the ATS panel. */
+  evaluation: EvaluationHandle;
   /** A request from a targeted action, sent as soon as no turn is running. */
   pendingAsk?: string | null;
   onAskConsumed?: () => void;
@@ -61,12 +66,15 @@ function ErrorMessage({ text }: { text: string }) {
 }
 
 /** Chat with Claude about the CV; proposals are shown as cards and only applied on demand. */
-export default function AssistantPanel({ cv, library, cvs, offer, pendingAsk = null, onAskConsumed }: AssistantPanelProps) {
+export default function AssistantPanel({ cv, library, cvs, offer, evaluation, pendingAsk = null, onAskConsumed }: AssistantPanelProps) {
   const state = useMemo<AssistantState>(() => ({ library, cvs }), [library, cvs]);
   const vars = useMemo(() => ({ years: getDeveloperActivityYears() }), []);
   const linkedOffer = offer ?? undefined;
   const { messages, streamingText, busy, send, newConversation } = useAssistant(cv, state, linkedOffer);
   const [confirm, confirmDialog] = useConfirm();
+  const { ask } = useAssistantBridge();
+  const evaluateUnavailable = evaluationUnavailable(linkedOffer, evaluation.running, busy);
+  const evaluate = () => void evaluation.start();
   const [draft, setDraft] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -136,6 +144,18 @@ export default function AssistantPanel({ cv, library, cvs, offer, pendingAsk = n
         );
       case 'error':
         return <ErrorMessage key={message.id} text={message.text} />;
+      case 'evaluation':
+        return <EvaluationCard key={message.id} result={message.result} onTreat={(text) => ask(treatMessage(text))} />;
+      case 'evaluationSuggestion':
+        return (
+          <div key={message.id} className="flex max-w-[90%] flex-col items-start gap-2 self-start rounded-lg bg-muted px-3 py-2 text-sm">
+            <p className="m-0">L'assistant propose une évaluation par les recruteurs.</p>
+            <Button type="button" variant="outline" size="sm" disabled={evaluateUnavailable !== undefined} onClick={evaluate}>
+              <ClipboardCheck />
+              Lancer l'évaluation
+            </Button>
+          </div>
+        );
     }
   };
 
@@ -143,7 +163,10 @@ export default function AssistantPanel({ cv, library, cvs, offer, pendingAsk = n
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Assistant</h2>
-        <IconAction label="Nouvelle discussion" icon={MessageSquarePlus} disabled={busy} onClick={startOver} />
+        <div className="flex items-center">
+          <IconAction label="Évaluer" icon={ClipboardCheck} unavailableReason={evaluateUnavailable} onClick={evaluate} />
+          <IconAction label="Nouvelle discussion" icon={MessageSquarePlus} disabled={busy || evaluation.running} onClick={startOver} />
+        </div>
       </div>
       {!linkedOffer && <p className="text-xs text-muted-foreground">{NO_OFFER_MESSAGE}</p>}
       <div aria-live="polite" className="flex flex-col gap-3">
@@ -157,6 +180,12 @@ export default function AssistantPanel({ cv, library, cvs, offer, pendingAsk = n
               Réflexion…
             </p>
           )
+        )}
+        {evaluation.progress && (
+          <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            {progressText(evaluation.progress)}
+          </p>
         )}
         <div ref={endRef} />
       </div>

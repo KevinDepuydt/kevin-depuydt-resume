@@ -2,6 +2,7 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { Cv, JobOffer, Library, TextFields } from 'core/model';
 import type { AssistantState, ProposalBody, ProposalPart } from 'core/assistant/proposal';
 import type { ChatMessage } from 'core/assistant/conversation';
+import type { EvaluationResult } from 'core/assistant/evaluate';
 import { resolveCv } from 'core/resolve';
 import { visibleTextFields } from 'core/visibleText';
 import { getDeveloperActivityYears } from 'helpers/dates';
@@ -23,6 +24,7 @@ Comment tu travailles :
 - Un fait que Kevin donne dans la discussion et qui n'est ni dans les dossiers ni dans les variantes est une source valable, mais il doit être consigné : la proposition est alors de type group, avec la partie de texte ET une partie dossier (sur l'expérience ou la formation concernée, dans la rubrique adaptée) qui reprend le fait, et usesChatFacts: true.
 - Si propose renvoie une erreur, corrige et soumets à nouveau.
 - Un critère de l'offre sans preuve dans les dossiers, les variantes ou la discussion n'est pas écrit : signale-le à Kevin et demande-lui s'il a ce fait.
+- Quand le CV te semble prêt pour l'offre, tu peux proposer une évaluation par des recruteurs simulés avec suggest_evaluation : Kevin la lance s'il le souhaite. Une évaluation déjà faite apparaît dans la discussion avec ses améliorations récurrentes.
 
 Interdits (échec même si le score monte) :
 - Inventer un fait, un chiffre, une technologie, un client, une date ou un résultat absent des dossiers, des variantes existantes ou de ce que Kevin a dit dans la discussion.
@@ -101,7 +103,17 @@ const partTarget = (part: ProposalPart): string => {
 const bodyTarget = (body: ProposalBody): string =>
   body.type === 'group' ? [...new Set(body.parts.map(partTarget))].join(', ') : partTarget(body);
 
-/** Chat history as API messages: proposals become one summary line (status, rationale, body as JSON); errors are dropped. */
+const frNumber = (x: number): string => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+
+function evaluationSummary({ mean, stdDev, n, total, improvements }: EvaluationResult): string {
+  const list = improvements.length > 0 ? improvements.map((i) => i.text).join(' ; ') : 'aucune';
+  return `[Évaluation recruteurs : moyenne ${frNumber(mean)} ± ${frNumber(stdDev)}, n = ${n}/${total}] Améliorations : ${list}`;
+}
+
+/**
+ * Chat history as API messages: proposals become one summary line (status, rationale, body as JSON),
+ * evaluations one line (mean, spread, recurring improvements); errors and evaluation suggestions are dropped.
+ */
 export function historyToMessages(history: ChatMessage[]): Anthropic.Beta.BetaMessageParam[] {
   const messages: { role: 'user' | 'assistant'; content: string }[] = [];
   const push = (role: 'user' | 'assistant', text: string) => {
@@ -123,7 +135,11 @@ export function historyToMessages(history: ChatMessage[]): Anthropic.Beta.BetaMe
         );
         break;
       }
+      case 'evaluation':
+        push('assistant', evaluationSummary(message.result));
+        break;
       case 'error':
+      case 'evaluationSuggestion':
         break;
     }
   }

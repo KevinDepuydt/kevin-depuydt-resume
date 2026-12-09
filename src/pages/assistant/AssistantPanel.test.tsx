@@ -1,17 +1,24 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useMemo } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Cv, Library, TextFields } from 'core/model';
+import type { Cv, JobOffer, Library, TextFields } from 'core/model';
 import { fingerprintsFor, type Proposal } from 'core/assistant/proposal';
 import { runAssistantTurn } from 'core/assistant/engine';
+import { runEvaluation, type EvaluationResult } from 'core/assistant/evaluate';
 import { ExtractionError } from 'core/ats/extract';
 import { db } from 'db/db';
 import { toast } from 'sonner';
 import { appendMessages, getActiveConversation, saveCv, saveEntry, saveProfile, setSetting } from 'db/repository';
 import AssistantPanel from 'pages/assistant/AssistantPanel';
+import useEvaluation from 'pages/assistant/useEvaluation';
 
 vi.mock('core/assistant/engine');
+vi.mock('core/assistant/evaluate', async (orig) => ({
+  ...(await orig<typeof import('core/assistant/evaluate')>()),
+  runEvaluation: vi.fn(),
+}));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('db/repository', async (orig) => {
   const actual = await orig<typeof import('db/repository')>();
@@ -56,10 +63,44 @@ const proposal: Proposal = {
   fingerprints: fingerprintsFor(headlineBody, cv, { library, cvs: [cv] }),
 };
 
-function renderPanel(lib: Library = library) {
+const offer: JobOffer = {
+  id: 'o1',
+  title: 'Développeur',
+  rawText: 'Nous cherchons un développeur React.',
+  lang: 'fr',
+  criteria: [{ id: 'c1', label: 'React', synonyms: [], category: 'hardSkill', importance: 'required' }],
+};
+
+const evaluation: EvaluationResult = {
+  n: 5,
+  total: 5,
+  mean: 58.8,
+  stdDev: 3.7,
+  min: 55,
+  max: 64,
+  unstable: false,
+  criteria: [{ label: 'React', proved: 4, mentioned: 1, absent: 0 }],
+  signals: [],
+  improvements: [{ text: 'Chiffrer les résultats', count: 3 }],
+  evaluatedAt: '2026-12-09T10:00:00.000Z',
+};
+
+/** The panel with its evaluation handle, as ComposePage wires it. */
+function Harness({ lib, linked }: { lib: Library; linked: JobOffer | null }) {
+  const state = useMemo(() => ({ library: lib, cvs: [cv] }), [lib]);
+  const handle = useEvaluation(cv, state, linked ?? undefined);
+  return (
+    <>
+      <AssistantPanel cv={cv} library={lib} cvs={[cv]} offer={linked} evaluation={handle} />
+      {handle.confirmDialog}
+    </>
+  );
+}
+
+function renderPanel(lib: Library = library, linked: JobOffer | null = null) {
   return render(
     <MemoryRouter>
-      <AssistantPanel cv={cv} library={lib} cvs={[cv]} offer={null} />
+      <Harness lib={lib} linked={linked} />
     </MemoryRouter>,
   );
 }
@@ -219,5 +260,82 @@ describe('AssistantPanel', () => {
 
     await waitFor(() => expect(screen.queryByText('Ancien message')).not.toBeInTheDocument());
     expect((await getActiveConversation('cv1'))!.messages).toEqual([]);
+  });
+
+  it('« Évaluer » is unavailable without an offer', async () => {
+    renderPanel();
+    const button = await screen.findByRole('button', { name: 'Évaluer' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAccessibleDescription('Liez une offre pour évaluer');
+  });
+
+  it('« Évaluer » asks for confirmation, then shows the evaluation card', async () => {
+    await setSetting('anthropicApiKey', 'sk-test');
+    await setSetting('anthropicModel', 'claude-test');
+    let finish: (result: EvaluationResult) => void = () => {};
+    vi.mocked(runEvaluation).mockImplementation(
+      (opts) =>
+        new Promise((resolve) => {
+          opts.onProgress?.(3, 5);
+          finish = resolve;
+        }),
+    );
+    renderPanel(library, offer);
+    userEvent.click(await screen.findByRole('button', { name: 'Évaluer' }));
+
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent("Lancer l'évaluation ?");
+    expect(dialog).toHaveTextContent('6 appels au modèle claude-test (5 recruteurs + synthèse).');
+    expect(runEvaluation).not.toHaveBeenCalled();
+    userEvent.click(within(dialog).getByRole('button', { name: 'Lancer' }));
+
+    expect(await screen.findByText('Évaluation : 3/5 recruteurs…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Évaluer' })).toHaveAccessibleDescription('Évaluation en cours');
+    expect(vi.mocked(runEvaluation).mock.calls[0][0]).toMatchObject({ apiKey: 'sk-test', model: 'claude-test', offer, cv });
+    finish(evaluation);
+
+    expect(await screen.findByText('Recruteurs (n = 5) : moyenne 58,8 · écart-type 3,7 · min 55 · max 64')).toBeInTheDocument();
+    expect(screen.queryByText(/Évaluation : \d\/5/)).not.toBeInTheDocument();
+    const stored = (await getActiveConversation('cv1'))!.messages;
+    expect(stored).toMatchObject([{ role: 'evaluation', result: evaluation }]);
+  });
+
+  it('does nothing when the evaluation is cancelled', async () => {
+    renderPanel(library, offer);
+    userEvent.click(await screen.findByRole('button', { name: 'Évaluer' }));
+    userEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(runEvaluation).not.toHaveBeenCalled();
+  });
+
+  it('stores an evaluation error as an error message', async () => {
+    await setSetting('anthropicApiKey', 'sk-test');
+    vi.mocked(runEvaluation).mockRejectedValue(new ExtractionError('auth'));
+    renderPanel(library, offer);
+    userEvent.click(await screen.findByRole('button', { name: 'Évaluer' }));
+    userEvent.click(await screen.findByRole('button', { name: 'Lancer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Clé API refusée');
+    const stored = (await getActiveConversation('cv1'))!.messages;
+    expect(stored.map((m) => m.role)).toEqual(['error']);
+  });
+
+  it('shows the engine suggestion with a « Lancer l’évaluation » button', async () => {
+    await setSetting('anthropicApiKey', 'sk-test');
+    vi.mocked(runAssistantTurn).mockImplementation(async (input) => {
+      input.onText('Le CV est prêt.');
+      input.onEvaluationSuggested?.();
+      return { text: 'Le CV est prêt.', proposals: [], stoppedAtLimit: false };
+    });
+    vi.mocked(runEvaluation).mockResolvedValue(evaluation);
+    renderPanel(library, offer);
+    userEvent.type(await screen.findByRole('textbox', { name: 'Message' }), 'On évalue ?{enter}');
+
+    expect(await screen.findByText("L'assistant propose une évaluation par les recruteurs.")).toBeInTheDocument();
+    const stored = (await getActiveConversation('cv1'))!.messages;
+    expect(stored.map((m) => m.role)).toEqual(['user', 'assistant', 'evaluationSuggestion']);
+
+    userEvent.click(screen.getByRole('button', { name: "Lancer l'évaluation" }));
+    userEvent.click(await screen.findByRole('button', { name: 'Lancer' }));
+    expect(await screen.findByText(/Recruteurs \(n = 5\)/)).toBeInTheDocument();
   });
 });

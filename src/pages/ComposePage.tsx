@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, ChevronDown, Link2, Printer, SlidersHorizontal } from 'lucide-react';
 import type { Cv, EntryKind, JobOffer, Library } from 'core/model';
+import type { AssistantState } from 'core/assistant/proposal';
 import { resolveCv } from 'core/resolve';
 import { useCv, useCvs, useLibrary, useOffer, useOffers } from 'db/hooks';
 import { updateCv } from 'db/repository';
@@ -9,6 +10,7 @@ import { getDeveloperActivityYears } from 'helpers/dates';
 import IconAction from 'components/page/IconAction';
 import { AssistantBridgeContext } from 'pages/assistant/AssistantBridge';
 import AssistantPanel from 'pages/assistant/AssistantPanel';
+import useEvaluation from 'pages/assistant/useEvaluation';
 import AtsPanel from 'pages/ats/AtsPanel';
 import { moveSection } from 'pages/compose/compose';
 import CvSettingsBar, { OFFER_SELECT_ID } from 'pages/compose/CvSettingsBar';
@@ -44,7 +46,8 @@ export default function ComposePage() {
 
   if (cv === null) return <CvNotFound />;
   if (!cv || !library || !cvs) return <p>Chargement…</p>;
-  return <Workspace cv={cv} library={library} cvs={cvs} offers={offers ?? []} offer={offer} />;
+  // Keyed so per-CV state (tab, running evaluation) does not carry over to another CV.
+  return <Workspace key={cv.id} cv={cv} library={library} cvs={cvs} offers={offers ?? []} offer={offer} />;
 }
 
 interface WorkspaceProps {
@@ -74,6 +77,8 @@ function Workspace({ cv, library, cvs, offers, offer }: WorkspaceProps) {
     [cv.offerId],
   );
   const consumeAsk = useCallback(() => setPendingAsk(null), []);
+  const state = useMemo<AssistantState>(() => ({ library, cvs }), [library, cvs]);
+  const evaluation = useEvaluation(cv, state, offer ?? undefined);
   const previewAreaRef = useRef<HTMLDivElement>(null);
   const scale = usePreviewScale(previewAreaRef, PAGE_WIDTH_PX);
 
@@ -204,7 +209,14 @@ function Workspace({ cv, library, cvs, offers, offer }: WorkspaceProps) {
             </TabsList>
             <TabsContent value="ats">
               {cv.offerId ? (
-                <AtsPanel cv={cv} library={library} offer={offer} overflowsOnePage={overflows} onChange={save} />
+                <AtsPanel
+                  cv={cv}
+                  library={library}
+                  offer={offer}
+                  overflowsOnePage={overflows}
+                  onChange={save}
+                  evaluation={evaluation}
+                />
               ) : (
                 <Card>
                   <CardHeader>
@@ -227,6 +239,7 @@ function Workspace({ cv, library, cvs, offers, offer }: WorkspaceProps) {
             {/* Kept mounted so a turn in progress survives switching tabs. */}
             <TabsContent value="assistant" forceMount className="data-[state=inactive]:hidden">
               <AssistantPanel key={cv.id} cv={cv} library={library} cvs={cvs} offer={offer}
+                evaluation={evaluation}
                 pendingAsk={pendingAsk}
                 onAskConsumed={consumeAsk}
               />
@@ -236,6 +249,7 @@ function Workspace({ cv, library, cvs, offers, offer }: WorkspaceProps) {
         </div>
       </div>
       </div>
+      {evaluation.confirmDialog}
     </AssistantBridgeContext.Provider>
   );
 }

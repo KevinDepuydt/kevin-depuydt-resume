@@ -172,7 +172,7 @@ describe('runAssistantTurn', () => {
       fallbacks: 'default',
       messages: [{ role: 'user', content: 'Améliore l\'expérience Axiome' }],
     });
-    expect(calls[0].tools?.map((t) => (t as { name: string }).name).sort()).toEqual(['get_cv', 'propose', 'score_draft']);
+    expect(calls[0].tools?.map((t) => (t as { name: string }).name).sort()).toEqual(['get_cv', 'propose', 'score_draft', 'suggest_evaluation']);
   });
 
   it('valid propose then text: emits a proposal and sends a non-error tool_result', async () => {
@@ -448,5 +448,72 @@ describe('historyToMessages', () => {
     expect(summary).toContain('[Proposition p1 (entryVariant, exp-0) : applied] R. — contenu : ');
     expect(summary).toContain(JSON.stringify(validBody));
     expect(JSON.stringify(messages[1].content)).toContain('Voici.');
+  });
+});
+
+describe('suggest_evaluation', () => {
+  it('calls onEvaluationSuggested once per turn and answers with a plain result', async () => {
+    const { client, calls } = scriptedClient([
+      message('tool_use', [toolUse('suggest_evaluation', {})]),
+      message('tool_use', [toolUse('suggest_evaluation', {})]),
+      message('end_turn', [textBlock('Ok.')]),
+    ]);
+    const onEvaluationSuggested = vi.fn();
+    await turn(client, { onEvaluationSuggested }).promise;
+    expect(onEvaluationSuggested).toHaveBeenCalledTimes(1);
+    for (const call of [calls[1], calls[2]]) {
+      const [res] = toolResults(call);
+      expect(res.is_error).toBeFalsy();
+      expect(resultText(res)).toBe('Suggestion affichée à Kevin');
+    }
+  });
+
+  it('is declared without parameters and counts toward the tool-call limit', async () => {
+    const { client, calls } = scriptedClient(
+      Array.from({ length: 9 }, () => message('tool_use', [toolUse('suggest_evaluation', {})])),
+    );
+    const result = await turn(client).promise;
+    expect(result.stoppedAtLimit).toBe(true);
+    expect(calls).toHaveLength(MAX_TOOL_CALLS);
+    const tool = calls[0].tools!.find((t) => 'name' in t && t.name === 'suggest_evaluation') as Anthropic.Beta.BetaTool;
+    expect(tool.input_schema).toEqual({ type: 'object', properties: {}, additionalProperties: false });
+  });
+});
+
+describe('historyToMessages with evaluations', () => {
+  it('summarises an evaluation as an assistant message and ignores suggestions', () => {
+    const history: ChatMessage[] = [
+      { id: 'm1', role: 'user', text: 'Évalue', createdAt: 't' },
+      { id: 'm2', role: 'evaluationSuggestion', createdAt: 't' },
+      {
+        id: 'm3',
+        role: 'evaluation',
+        createdAt: 't',
+        result: {
+          n: 4,
+          total: 5,
+          mean: 58.8,
+          stdDev: 3.7,
+          min: 55,
+          max: 64,
+          unstable: false,
+          criteria: [],
+          signals: [{ text: 'Flou', count: 2 }],
+          improvements: [
+            { text: 'Chiffrer les résultats', count: 3 },
+            { text: 'Préciser GraphQL', count: 2 },
+          ],
+          evaluatedAt: '2026-12-09T10:00:00.000Z',
+        },
+      },
+    ];
+    const messages = historyToMessages(history);
+    expect(messages).toEqual([
+      { role: 'user', content: 'Évalue' },
+      {
+        role: 'assistant',
+        content: '[Évaluation recruteurs : moyenne 58,8 ± 3,7, n = 4/5] Améliorations : Chiffrer les résultats ; Préciser GraphQL',
+      },
+    ]);
   });
 });

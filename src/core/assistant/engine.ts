@@ -43,6 +43,8 @@ export interface TurnInput {
   now: Date;
   onText(delta: string): void;
   onProposal(proposal: Proposal): void;
+  /** The model suggested an evaluation by the simulated recruiters (called at most once per turn). */
+  onEvaluationSuggested?(): void;
 }
 
 export interface TurnResult {
@@ -279,6 +281,12 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'suggest_evaluation',
+    description:
+      "Propose à Kevin une évaluation du CV par 5 recruteurs simulés (bouton à cliquer ; c'est lui qui la lance, elle coûte 6 appels au modèle). À utiliser quand le CV semble prêt pour l'offre, une fois par message au plus.",
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
 ];
 
 // --- tools ---
@@ -291,6 +299,8 @@ interface ToolOutcome {
 
 interface ToolContext {
   input: TurnInput;
+  /** Set once an evaluation was suggested in this turn. */
+  evaluationSuggested: boolean;
 }
 
 const zodMessage = (error: z.ZodError) => `Entrée invalide : ${z.prettifyError(error)}`;
@@ -379,10 +389,21 @@ function propose({ input }: ToolContext, raw: unknown): ToolOutcome {
   return { content: 'Proposition affichée à Kevin, en attente de sa validation.', proposal };
 }
 
+export const EVALUATION_SUGGESTED = 'Suggestion affichée à Kevin';
+
+function suggestEvaluation(ctx: ToolContext): ToolOutcome {
+  if (!ctx.evaluationSuggested) {
+    ctx.evaluationSuggested = true;
+    ctx.input.onEvaluationSuggested?.();
+  }
+  return { content: EVALUATION_SUGGESTED };
+}
+
 const TOOL_HANDLERS: Record<string, (ctx: ToolContext, raw: unknown) => ToolOutcome> = {
   get_cv: getCv,
   score_draft: scoreDraft,
   propose,
+  suggest_evaluation: suggestEvaluation,
 };
 
 function runTool(ctx: ToolContext, block: Anthropic.Beta.BetaToolUseBlock): ToolOutcome {
@@ -413,7 +434,7 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnResult> {
     ...input.history,
     { id: '', role: 'user', text: input.userText, createdAt: input.now.toISOString() },
   ]);
-  const ctx: ToolContext = { input };
+  const ctx: ToolContext = { input, evaluationSuggested: false };
   const proposals: Proposal[] = [];
   let text = '';
   let toolCalls = 0;

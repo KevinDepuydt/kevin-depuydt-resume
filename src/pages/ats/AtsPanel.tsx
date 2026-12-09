@@ -8,7 +8,10 @@ import { getDeveloperActivityYears } from 'helpers/dates';
 import { ISSUE_LABELS } from 'pages/ats/issueLabels';
 import { setVariant, toggleItem } from 'pages/compose/compose';
 import { entryLabel } from 'pages/compose/SectionPanel';
-import { CheckCircle2, CircleDashed, Wand2, XCircle } from 'lucide-react';
+import { CheckCircle2, CircleDashed, ClipboardCheck, Loader2, Wand2, XCircle } from 'lucide-react';
+import IconAction from 'components/page/IconAction';
+import { frNumber, frShortDate, progressText } from 'pages/assistant/EvaluationCard';
+import { evaluationUnavailable, type EvaluationHandle } from 'pages/assistant/useEvaluation';
 import type { ReactNode } from 'react';
 import { Badge } from 'components/ui/badge';
 import { Button } from 'components/ui/button';
@@ -24,6 +27,8 @@ interface AtsPanelProps {
   overflowsOnePage: boolean;
   /** Receives a mutator applied to the latest stored CV. */
   onChange: (fn: (cv: Cv) => Cv) => void;
+  /** Recruiter evaluations of this CV, shared with the assistant panel. */
+  evaluation?: EvaluationHandle;
 }
 
 const ZONE_LABELS: Record<Zone, string> = {
@@ -84,7 +89,7 @@ const HEADING = 'text-xs font-semibold uppercase tracking-wide text-muted-foregr
 const LIST = 'm-0 flex list-none flex-col gap-2 p-0';
 
 /** ATS score of the CV against its linked offer, with actionable suggestions. */
-export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChange }: AtsPanelProps) {
+export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChange, evaluation }: AtsPanelProps) {
   const hasCriteria = (offer?.criteria?.length ?? 0) > 0;
 
   const report = useMemo(
@@ -164,6 +169,28 @@ export default function AtsPanel({ cv, library, offer, overflowsOnePage, onChang
         </p>
         <Progress value={report.score} aria-hidden className={cn('h-1.5', LEVEL_PROGRESS[level])} />
         <p className="m-0 text-xs text-muted-foreground">Mots-clés : {report.keywordScore} / 100</p>
+        {evaluation && (
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            {evaluation.progress ? (
+              <span role="status" className="flex items-center gap-1.5">
+                <Loader2 aria-hidden className="size-3.5 animate-spin" />
+                {progressText(evaluation.progress)}
+              </span>
+            ) : (
+              <span>
+                {evaluation.latest &&
+                  `Recruteurs : ${frNumber(evaluation.latest.mean)} ± ${frNumber(evaluation.latest.stdDev)} (${frShortDate(evaluation.latest.evaluatedAt)})`}
+              </span>
+            )}
+            <IconAction
+              label="Évaluer"
+              tooltip="Évaluer par 5 recruteurs simulés"
+              icon={ClipboardCheck}
+              unavailableReason={evaluationUnavailable(offer, evaluation.running)}
+              onClick={() => void evaluation.start()}
+            />
+          </div>
+        )}
       </div>
       <h3 className={HEADING}>Critères</h3>
       <ul aria-label="Critères" className={LIST}>
