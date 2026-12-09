@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import type { Cv, JobOffer } from 'core/model';
 import type { ChatMessage } from 'core/assistant/conversation';
@@ -9,7 +9,7 @@ import { newId } from 'core/ids';
 import useConfirm from 'components/confirm/useConfirm';
 import { appendMessages, getSetting } from 'db/repository';
 import { useConversation } from 'db/hooks';
-import { errorText, STORAGE_ERROR } from 'pages/assistant/useAssistant';
+import { errorText, NO_API_KEY_MESSAGE, STORAGE_ERROR } from 'pages/assistant/useAssistant';
 
 export interface EvaluationHandle {
   running: boolean;
@@ -31,58 +31,81 @@ export function evaluationUnavailable(offer: JobOffer | undefined, running: bool
   return undefined;
 }
 
+type Progress = { done: number; total: number };
+
+/**
+ * Evaluations in flight, by CV id. Kept at module level so a run survives the panels being
+ * unmounted (CV switch) and a second run cannot start for the same CV.
+ */
+const runs = new Map<string, Progress>();
+const listeners = new Set<() => void>();
+
+function setRun(cvId: string, progress: Progress | null) {
+  if (progress) runs.set(cvId, progress);
+  else runs.delete(cvId);
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 /** Recruiter evaluations of a CV, shared by the ATS and assistant panels (one instance per CV). */
 export default function useEvaluation(cv: Cv, state: AssistantState, offer: JobOffer | undefined): EvaluationHandle {
   const conversation = useConversation(cv.id);
   const [confirm, confirmDialog] = useConfirm();
-  const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const runningRef = useRef(false);
+  const progress = useSyncExternalStore(subscribe, () => runs.get(cv.id) ?? null);
 
   const start = useCallback(async () => {
-    if (runningRef.current || !offer) return;
     const cvId = cv.id;
+    if (runs.has(cvId) || !offer) return;
     const stamp = () => new Date().toISOString();
     let owned = false;
     try {
-      const configured = await getSetting<string>('anthropicModel');
+      const [apiKey, configured] = await Promise.all([
+        getSetting<string>('anthropicApiKey'),
+        getSetting<string>('anthropicModel'),
+      ]);
+      if (!apiKey?.trim()) {
+        toast.error(NO_API_KEY_MESSAGE);
+        return;
+      }
       const model = configured?.trim() || DEFAULT_MODEL;
       const ok = await confirm({
         title: "Lancer l'évaluation ?",
         description: `${JUDGES + 1} appels au modèle ${model} (${JUDGES} recruteurs + synthèse).`,
         confirmLabel: 'Lancer',
       });
-      if (!ok || runningRef.current) return;
+      if (!ok || runs.has(cvId)) return;
       owned = true;
-      runningRef.current = true;
-      setRunning(true);
-      setProgress({ done: 0, total: JUDGES });
+      setRun(cvId, { done: 0, total: JUDGES });
       let message: ChatMessage;
       try {
-        const apiKey = await getSetting<string>('anthropicApiKey');
         const result = await runEvaluation({
-          apiKey: apiKey ?? '',
+          apiKey,
           model,
           offer,
           cv,
           library: state.library,
           now: new Date(),
-          onProgress: (done, total) => setProgress({ done, total }),
+          onProgress: (done, total) => setRun(cvId, { done, total }),
         });
         message = { id: newId(), role: 'evaluation', result, createdAt: stamp() };
       } catch (error) {
-        message = { id: newId(), role: 'error', text: errorText(error), createdAt: stamp() };
+        // Also a toast: the evaluation may have been launched from the ATS tab, where the conversation is not shown.
+        const text = errorText(error);
+        toast.error(text);
+        message = { id: newId(), role: 'error', text, createdAt: stamp() };
       }
       await appendMessages(cvId, [message]);
     } catch {
       // IndexedDB failure (reading the settings or storing the result).
       toast.error(STORAGE_ERROR);
     } finally {
-      if (owned) {
-        runningRef.current = false;
-        setRunning(false);
-        setProgress(null);
-      }
+      if (owned) setRun(cvId, null);
     }
   }, [confirm, cv, state, offer]);
 
@@ -95,5 +118,5 @@ export default function useEvaluation(cv: Cv, state: AssistantState, offer: JobO
     return undefined;
   }, [conversation]);
 
-  return { running, progress, start, latest, confirmDialog };
+  return { running: progress !== null, progress, start, latest, confirmDialog };
 }

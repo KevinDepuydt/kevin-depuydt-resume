@@ -103,7 +103,8 @@ const partTarget = (part: ProposalPart): string => {
 const bodyTarget = (body: ProposalBody): string =>
   body.type === 'group' ? [...new Set(body.parts.map(partTarget))].join(', ') : partTarget(body);
 
-const frNumber = (x: number): string => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+/** French number with at most one decimal (« 58,8 »). */
+export const frNumber = (x: number): string => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 
 function evaluationSummary({ mean, stdDev, n, total, improvements }: EvaluationResult): string {
   const list = improvements.length > 0 ? improvements.map((i) => i.text).join(' ; ') : 'aucune';

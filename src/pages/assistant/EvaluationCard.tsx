@@ -1,10 +1,9 @@
 import { AlertTriangle, ClipboardCheck, Wand2 } from 'lucide-react';
+import { frNumber } from 'core/assistant/context';
 import type { EvaluationResult, Recurring } from 'core/assistant/evaluate';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
-/** French number with at most one decimal (« 58,8 »). */
-export const frNumber = (x: number): string => x.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 
 /** « 9 déc. » */
 export const frShortDate = (iso: string): string =>

@@ -301,6 +301,7 @@ describe('AssistantPanel', () => {
   });
 
   it('does nothing when the evaluation is cancelled', async () => {
+    await setSetting('anthropicApiKey', 'sk-test');
     renderPanel(library, offer);
     userEvent.click(await screen.findByRole('button', { name: 'Évaluer' }));
     userEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
@@ -315,8 +316,47 @@ describe('AssistantPanel', () => {
     userEvent.click(await screen.findByRole('button', { name: 'Évaluer' }));
     userEvent.click(await screen.findByRole('button', { name: 'Lancer' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Clé API refusée');
+    expect(toast.error).toHaveBeenCalledWith('Clé API refusée');
     const stored = (await getActiveConversation('cv1'))!.messages;
     expect(stored.map((m) => m.role)).toEqual(['error']);
+  });
+
+  it('without an API key: a toast, no confirmation, no run, nothing stored', async () => {
+    renderPanel(library, offer);
+    userEvent.click(await screen.findByRole('button', { name: 'Évaluer' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Clé API manquante : ajoutez-la dans les Réglages'));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(runEvaluation).not.toHaveBeenCalled();
+    expect(await getActiveConversation('cv1')).toBeUndefined();
+  });
+
+  it('keeps a running evaluation across a remount and refuses a second one', async () => {
+    await setSetting('anthropicApiKey', 'sk-test');
+    let finish: (result: EvaluationResult) => void = () => {};
+    vi.mocked(runEvaluation).mockImplementation(
+      (opts) =>
+        new Promise((resolve) => {
+          opts.onProgress?.(2, 5);
+          finish = resolve;
+        }),
+    );
+    const first = renderPanel(library, offer);
+    userEvent.click(await screen.findByRole('button', { name: 'Évaluer' }));
+    userEvent.click(await screen.findByRole('button', { name: 'Lancer' }));
+    expect(await screen.findByText('Évaluation : 2/5 recruteurs…')).toBeInTheDocument();
+    first.unmount();
+
+    renderPanel(library, offer);
+    expect(await screen.findByText('Évaluation : 2/5 recruteurs…')).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Évaluer' });
+    expect(button).toHaveAccessibleDescription('Évaluation en cours');
+    userEvent.click(button);
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(runEvaluation).toHaveBeenCalledTimes(1);
+
+    finish(evaluation);
+    expect(await screen.findByText(/Recruteurs \(n = 5\)/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Évaluer' })).not.toHaveAttribute('aria-disabled');
   });
 
   it('shows the engine suggestion with a « Lancer l’évaluation » button', async () => {
