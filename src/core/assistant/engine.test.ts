@@ -313,6 +313,25 @@ describe('runAssistantTurn', () => {
     expect(JSON.parse(resultText(results[2])).errors).toEqual([]);
   });
 
+  it('propose with a new experience carrying its dossier: chat facts recorded, accepted', async () => {
+    const body = {
+      type: 'newEntry',
+      kind: 'experience',
+      facts: { company: 'Globex' },
+      content: { fr: { title: 'Développeur React', date: '2019' }, en: { title: 'React Developer', date: '2019' } },
+      addToCv: true,
+      dossier: '## Projets\n- Refonte.\n',
+    };
+    const { client, calls } = scriptedClient([
+      message('tool_use', [toolUse('propose', { rationale: 'R.', usesChatFacts: true, body })]),
+      message('end_turn', [textBlock('Ok.')]),
+    ]);
+    const { promise, proposals } = turn(client);
+    await promise;
+    expect(proposals).toHaveLength(1);
+    expect(toolResults(calls[1])[0].is_error).toBeFalsy();
+  });
+
   it('propose with an invalid newEntry: is_error', async () => {
     const { client, calls } = scriptedClient([
       message('tool_use', [

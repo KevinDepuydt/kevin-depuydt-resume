@@ -29,6 +29,8 @@ export type ProposalPart =
       content: Localized<TextFields>;
       addToCv: boolean;
       position?: number;
+      /** Markdown dossier of the new entry (experience and education only). */
+      dossier?: string;
     };
 
 export type ProposalBody = ProposalPart | { type: 'group'; parts: ProposalPart[] };
@@ -67,7 +69,6 @@ const REQUIRED_FIELDS: Record<EntryKind, string[]> = {
   hobby: ['label'],
   reference: ['job'],
 };
-const NEW_ENTRY_DOSSIER_ERROR = 'Un ajout au dossier doit viser une entrée existante';
 const CHAT_FACTS_ERROR = 'Un fait donné dans la discussion doit être consigné dans le dossier (proposition groupée)';
 
 const partsOf = (body: ProposalBody): ProposalPart[] => (body.type === 'group' ? body.parts : [body]);
@@ -85,23 +86,33 @@ const ABSENT = 'absent';
 
 const asText = (value: string | string[] | undefined): string => (Array.isArray(value) ? value.join(' ') : value ?? '');
 
-/** Normalized main label of an entry (FR `label`, `title` or `diploma`; `facts.name` for a reference). */
-function mainLabel(kind: EntryKind, facts: Record<string, string>, fr: TextFields | undefined): string {
-  if (kind === 'reference') return normalize(facts.name ?? '');
-  return normalize(asText(fr?.label) || asText(fr?.title) || asText(fr?.diploma));
+/**
+ * Normalized identity of an entry, from its facts and the FR text of one variant:
+ * experience title + company + date, education diploma + school, reference name, otherwise the label.
+ */
+function entryKey(kind: EntryKind, facts: Record<string, string>, fr: TextFields | undefined): string {
+  const n = (value: string | string[] | undefined) => normalize(asText(value));
+  switch (kind) {
+    case 'experience':
+      return [n(fr?.title), n(facts.company), n(fr?.date)].join('|');
+    case 'education':
+      return [n(fr?.diploma), n(facts.school)].join('|');
+    case 'reference':
+      return n(facts.name);
+    default:
+      return n(fr?.label);
+  }
 }
 
-/** Id of an existing entry of the same kind with a variant carrying the same main label, if any. */
-function duplicateOf(library: Library, kind: EntryKind, label: string): string | undefined {
-  if (!label) return undefined;
-  const same = (e: Entry) =>
-    e.kind === kind &&
-    (kind === 'reference' ? mainLabel(kind, e.facts, undefined) === label : e.variants.some((v) => mainLabel(kind, e.facts, v.content.fr) === label));
-  return library.entries.find(same)?.id;
+/** Id of an existing entry of the same kind with the same key (on any of its variants), if any. */
+function duplicateOf(library: Library, kind: EntryKind, key: string): string | undefined {
+  return library.entries.find((e) => e.kind === kind && e.variants.some((v) => entryKey(kind, e.facts, v.content.fr) === key))?.id;
 }
 
 type NewEntryPart = Extract<ProposalPart, { type: 'newEntry' }>;
-const newEntryKey = (part: NewEntryPart) => `new/${part.kind}/${mainLabel(part.kind, part.facts, part.content.fr)}`;
+const newEntryKey = (part: NewEntryPart) => entryKey(part.kind, part.facts, part.content.fr);
+const hasDossier = (part: ProposalPart) =>
+  part.type === 'dossier' || (part.type === 'newEntry' && (part.dossier ?? '').trim() !== '');
 
 /**
  * Fingerprints of the data the body reads or modifies: selected variants, dossiers, CV layout.
@@ -135,8 +146,8 @@ export function fingerprintsFor(body: ProposalBody, cv: Cv, state: AssistantStat
         result[`layout/${cv.id}`] = hashString(JSON.stringify(cv.sections));
         break;
       case 'newEntry': {
-        const duplicate = duplicateOf(library, part.kind, mainLabel(part.kind, part.facts, part.content.fr));
-        result[newEntryKey(part)] = duplicate ?? ABSENT;
+        const key = newEntryKey(part);
+        result[`new/${part.kind}/${key}`] = duplicateOf(library, part.kind, key) ?? ABSENT;
         break;
       }
     }
@@ -176,7 +187,10 @@ function checkNewEntry(part: NewEntryPart, library: Library, seen: Set<string>):
   );
   if (part.kind === 'reference' && !part.facts.name?.trim()) missing.push('facts.name');
   if (missing.length) return [`${label} : champ obligatoire manquant : ${missing.join(', ')}`];
-  const key = mainLabel(part.kind, part.facts, part.content.fr);
+  if (part.dossier !== undefined && !DOSSIER_KINDS.includes(part.kind)) {
+    return ["Un dossier n'est possible que pour une expérience ou une formation"];
+  }
+  const key = newEntryKey(part);
   const duplicate = duplicateOf(library, part.kind, key);
   if (duplicate) return [`Cette entrée existe déjà (${duplicate}) : proposez une variante ou un ajout au CV`];
   if (seen.has(`${part.kind}/${key}`)) return [`${label} : proposée deux fois dans la même proposition`];
@@ -259,7 +273,9 @@ export function validateProposal(proposal: Omit<Proposal, 'fingerprints'>, state
   const newEntries = new Set<string>();
 
   if (proposal.body.type === 'group' && parts.length === 0) errors.push('Proposition groupée vide');
-  if (proposal.usesChatFacts && !(proposal.body.type === 'group' && parts.some((p) => p.type === 'dossier'))) {
+  // A chat fact is recorded by a dossier part next to the text, or by the dossier of a new entry.
+  const recordsFacts = parts.some((p) => p.type === 'newEntry' && hasDossier(p)) || (proposal.body.type === 'group' && parts.some(hasDossier));
+  if (proposal.usesChatFacts && !recordsFacts) {
     errors.push(CHAT_FACTS_ERROR);
   }
 
@@ -280,7 +296,8 @@ export function validateProposal(proposal: Omit<Proposal, 'fingerprints'>, state
         const entry = library.entries.find((e) => e.id === part.entryId);
         if (!entry) {
           // The new entry's id is only known once applied: a dossier part cannot target it.
-          errors.push(createsEntries ? NEW_ENTRY_DOSSIER_ERROR : `Entrée inconnue : ${part.entryId}`);
+          const hint = createsEntries ? ' (un ajout au dossier doit viser une entrée existante)' : '';
+          errors.push(`Entrée inconnue : ${part.entryId}${hint}`);
           break;
         }
         if (!DOSSIER_KINDS.includes(entry.kind)) {
@@ -382,6 +399,7 @@ export function applyProposal(
         break;
       case 'newEntry': {
         const entry: Entry = { id: opts.newId(), kind: part.kind, facts: { ...part.facts }, variants: [newVariant(part.content)] };
+        if (part.dossier?.trim()) entry.dossier = part.dossier;
         library.entries.push(entry);
         if (part.addToCv) {
           insertAt(sectionFor(cv.sections, entry.kind).items, { entryId: entry.id, variantId: entry.variants[0].id }, part.position);

@@ -152,6 +152,27 @@ describe('previewProposal — newEntry', () => {
     expect(p.wordsAfter).toBeGreaterThan(p.wordsBefore);
   });
 
+  it('labels a new experience / education with its company / school and diffs its dossier', () => {
+    const exp = previewProposal(
+      make({
+        type: 'newEntry',
+        kind: 'experience',
+        facts: { company: 'Globex' },
+        content: loc({ title: 'Lead dev', date: '2023' }, { title: 'Lead dev', date: '2023' }),
+        addToCv: true,
+        dossier: '## Projets\n- Refonte.\n',
+      }),
+      state(), undefined, {}, now,
+    );
+    expect(exp.target).toBe('Nouvelle entrée · Expérience · Lead dev — Globex');
+    expect(exp.diffs).toContainEqual({ label: 'Dossier', lang: 'fr', before: '', after: '## Projets\n- Refonte.' });
+    const edu = previewProposal(
+      make({ type: 'newEntry', kind: 'education', facts: { school: 'Université A' }, content: loc({ diploma: 'Master' }, { diploma: 'Master' }), addToCv: false }),
+      state(), undefined, {}, now,
+    );
+    expect(edu.target).toBe('Nouvelle entrée · Formation · Master — Université A');
+  });
+
   it('labels a new reference with its name', () => {
     const p = previewProposal(
       make({ type: 'newEntry', kind: 'reference', facts: { name: 'Jane Doe' }, content: loc({ job: 'CTO' }, { job: 'CTO' }), addToCv: false }),

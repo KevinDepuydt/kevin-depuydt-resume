@@ -379,7 +379,8 @@ describe('newEntry', () => {
     });
     return s;
   };
-  const newSoft = (label: string, over: Partial<Extract<ProposalPart, { type: 'newEntry' }>> = {}): ProposalPart => ({
+  type NewEntry = Extract<ProposalPart, { type: 'newEntry' }>;
+  const newSoft = (label: string, over: Partial<NewEntry> = {}): ProposalPart => ({
     type: 'newEntry',
     kind: 'softSkill',
     facts: {},
@@ -476,7 +477,74 @@ describe('newEntry', () => {
         withRigueur(),
         { usesChatFacts: true },
       ),
-    ).toEqual(['Un ajout au dossier doit viser une entrée existante']);
+    ).toEqual(['Entrée inconnue : new (un ajout au dossier doit viser une entrée existante)']);
+  });
+
+  const withExperience = (): AssistantState => {
+    const s = baseState();
+    s.library.entries.push(
+      {
+        id: 'exp-web',
+        kind: 'experience',
+        facts: { company: 'Acme' },
+        variants: [{ id: 'exp-web-default', name: 'Défaut', content: { fr: { title: 'Développeur web', date: '2020 - 2022' }, en: { title: 'Web developer', date: '2020 - 2022' } } }],
+      },
+      {
+        id: 'edu-m',
+        kind: 'education',
+        facts: { school: 'Université A' },
+        variants: [{ id: 'edu-m-default', name: 'Défaut', content: { fr: { diploma: 'Master' }, en: { diploma: 'Master' } } }],
+      },
+    );
+    return s;
+  };
+  const newExp = (company: string, date = '2020 - 2022', over: Partial<NewEntry> = {}): ProposalPart => ({
+    type: 'newEntry',
+    kind: 'experience',
+    facts: { company },
+    content: { fr: { title: 'Développeur Web', date }, en: { title: 'Web developer', date } },
+    addToCv: true,
+    ...over,
+  });
+  const newEdu = (school: string): ProposalPart => ({
+    type: 'newEntry',
+    kind: 'education',
+    facts: { school },
+    content: { fr: { diploma: 'master' }, en: { diploma: 'Master' } },
+    addToCv: false,
+  });
+
+  it('keys experiences on title + company + date and education on diploma + school', () => {
+    const s = withExperience();
+    expect(valid(newExp('Globex'), s)).toEqual([]);
+    expect(valid(newExp('Acme', '2023 - 2024'), s)).toEqual([]);
+    expect(valid(newExp('ACME'), s)).toEqual(['Cette entrée existe déjà (exp-web) : proposez une variante ou un ajout au CV']);
+    expect(valid(newEdu('Université B'), s)).toEqual([]);
+    expect(valid(newEdu('université a'), s)).toEqual(['Cette entrée existe déjà (edu-m) : proposez une variante ou un ajout au CV']);
+    expect(valid({ type: 'group', parts: [newExp('Globex'), newExp('Initech')] }, s)).toEqual([]);
+    expect(valid({ type: 'group', parts: [newExp('Globex'), newExp('globex')] }, s)).toHaveLength(1);
+    const c = cv(s, 'cv1');
+    expect(fingerprintsFor(newExp('Globex'), c, s)).toEqual({ 'new/experience/developpeur web|globex|2020 - 2022': 'absent' });
+    expect(fingerprintsFor(newExp('Acme'), c, s)).toEqual({ 'new/experience/developpeur web|acme|2020 - 2022': 'exp-web' });
+  });
+
+  it('stores the dossier of a new experience, which records chat facts', () => {
+    const s0 = withExperience();
+    const part = newExp('Globex', '2020 - 2022', { dossier: '## Projets\n- Refonte.\n' });
+    expect(valid(part, s0, { usesChatFacts: true })).toEqual([]);
+    expect(valid({ type: 'group', parts: [part] }, s0, { usesChatFacts: true })).toEqual([]);
+    expect(valid(newExp('Globex', '2020 - 2022', { dossier: ' ' }), s0, { usesChatFacts: true })).toEqual([
+      'Un fait donné dans la discussion doit être consigné dans le dossier (proposition groupée)',
+    ]);
+    const next = applyProposal(s0, proposal(part, s0, { usesChatFacts: true }), opts('e1', 'v1')).state;
+    expect(entry(next, 'e1').dossier).toBe('## Projets\n- Refonte.\n');
+    expect(entry(applyProposal(s0, proposal(newExp('Globex'), s0), opts('e2', 'v2')).state, 'e2')).not.toHaveProperty('dossier');
+  });
+
+  it('refuses a dossier on a new entry that is not an experience or education', () => {
+    expect(valid(newSoft('Autonomie', { dossier: 'x' }))).toEqual([
+      "Un dossier n'est possible que pour une expérience ou une formation",
+    ]);
   });
 
   it('is fingerprinted as absent and becomes stale once an identical entry exists', () => {

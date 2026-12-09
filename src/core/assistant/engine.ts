@@ -95,6 +95,7 @@ const PartSchema = z.discriminatedUnion('type', [
     content: localized(TextFieldsSchema),
     addToCv: z.boolean(),
     position: z.number().int().optional(),
+    dossier: z.string().optional(),
   }),
 ]);
 
@@ -203,7 +204,7 @@ const PART_JSON = {
     {
       type: 'object',
       description:
-        "Nouvelle entrée de la bibliothèque, absente jusqu'ici (compétence, soft skill, langue…), avec une variante dédiée à ce CV ; ajoutée au CV (à position dans sa section) si addToCv. Champs obligatoires, FR + EN : label (skill, softSkill, language, hobby), title et date (experience), diploma (education), job (reference, avec facts.name). facts : données non traduites (experience : company… ; reference : name).",
+        "Nouvelle entrée de la bibliothèque, absente jusqu'ici (compétence, soft skill, langue…), avec une variante dédiée à ce CV ; ajoutée au CV (à position dans sa section) si addToCv. Champs obligatoires, FR + EN : label (skill, softSkill, language, hobby), title et date (experience), diploma (education), job (reference, avec facts.name). facts : données non traduites (experience : company… ; education : school ; reference : name). Une expérience est un doublon si intitulé, entreprise et dates sont identiques.",
       properties: {
         type: { const: 'newEntry' },
         kind: { type: 'string', enum: [...ENTRY_KINDS] },
@@ -211,6 +212,11 @@ const PART_JSON = {
         content: localizedJson(TEXT_FIELDS_JSON),
         addToCv: { type: 'boolean' },
         position: { type: 'integer' },
+        dossier: {
+          type: 'string',
+          description:
+            "Dossier Markdown de la nouvelle entrée (expérience ou formation seulement, en français) : y consigner les faits donnés dans la discussion.",
+        },
       },
       required: ['type', 'kind', 'facts', 'content', 'addToCv'],
       additionalProperties: false,

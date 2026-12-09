@@ -140,7 +140,8 @@ function partTarget(part: ProposalPart, cv: Cv | undefined, after: AssistantStat
         part.kind === 'reference'
           ? part.facts.name
           : ['label', 'title', 'diploma'].map((key) => asText(content?.[key]).trim()).find(Boolean);
-      return `Nouvelle entrée · ${KIND_LABEL[part.kind]} · ${label || '?'}`;
+      const place = part.kind === 'experience' ? part.facts.company : part.kind === 'education' ? part.facts.school : undefined;
+      return `Nouvelle entrée · ${KIND_LABEL[part.kind]} · ${label || '?'}${place ? ` — ${place}` : ''}`;
     }
     case 'entryVariant': {
       const entry = after.library.entries.find((e) => e.id === part.entryId);
@@ -175,8 +176,11 @@ function partDiffs(part: ProposalPart, before: AssistantState, after: AssistantS
       const a = read(after);
       return b === a ? [] : [{ label: part.section, lang: 'fr', before: b, after: a }];
     }
-    case 'newEntry':
-      return contentDiffs(undefined, part.content, false);
+    case 'newEntry': {
+      const diffs = contentDiffs(undefined, part.content, false);
+      const dossier = part.dossier?.trim();
+      return dossier ? [...diffs, { label: 'Dossier', lang: 'fr', before: '', after: dossier }] : diffs;
+    }
     case 'layout': {
       const b = layoutText(cvBefore, before);
       const a = layoutText(cvAfter, after);
