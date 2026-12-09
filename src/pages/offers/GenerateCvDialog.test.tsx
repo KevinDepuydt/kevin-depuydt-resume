@@ -68,7 +68,7 @@ async function startGeneration() {
   userEvent.click(await screen.findByRole('button', { name: GENERATE }));
   const confirm = within(await screen.findByRole('alertdialog'));
   expect(confirm.getByText('Générer un CV ?')).toBeInTheDocument();
-  expect(confirm.getByText("Plusieurs appels au modèle claude-opus-5-5 (jusqu'à 3 tours de score).")).toBeInTheDocument();
+  expect(confirm.getByText("Jusqu'à 8 appels au modèle claude-opus-5-5 (3 tours de score au plus).")).toBeInTheDocument();
   userEvent.click(confirm.getByRole('button', { name: 'Générer' }));
 }
 

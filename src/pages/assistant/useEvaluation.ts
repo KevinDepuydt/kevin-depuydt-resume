@@ -76,7 +76,7 @@ export default function useEvaluation(cv: Cv, state: AssistantState, offer: JobO
       const model = configured?.trim() || DEFAULT_MODEL;
       const ok = await confirm({
         title: "Lancer l'évaluation ?",
-        description: `${JUDGES + 1} appels au modèle ${model} (${JUDGES} recruteurs + synthèse).`,
+        description: `${JUDGES + 1} appels au modèle ${model} (${JUDGES} recruteurs + synthèse ; jusqu'à ${2 * JUDGES + 1} si des réponses sont à relancer).`,
         confirmLabel: 'Lancer',
       });
       if (!ok || runs.has(cvId)) return;

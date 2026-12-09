@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import useConfirm from 'components/confirm/useConfirm';
 import { extractCriteria, ExtractionError, type ExtractionErrorKind } from 'core/ats/extract';
+import { MAX_GENERATION_TOOL_CALLS, MAX_SCORE_ROUNDS } from 'core/assistant/generate';
 import type { JobOffer } from 'core/model';
 import { getOffer, modifyOffer, updateOffer } from 'db/repository';
 import DraftField from 'pages/library/DraftField';
@@ -53,7 +54,7 @@ export default function OfferEditor({ offer, apiKey, model }: OfferEditorProps) 
     if (generateUnavailable || generating) return;
     const ok = await confirm({
       title: 'Générer un CV ?',
-      description: `Plusieurs appels au modèle ${model} (jusqu'à 3 tours de score).`,
+      description: `Jusqu'à ${MAX_GENERATION_TOOL_CALLS} appels au modèle ${model} (${MAX_SCORE_ROUNDS} tours de score au plus).`,
       confirmLabel: 'Générer',
     });
     if (ok) setGenerating(true);

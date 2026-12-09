@@ -285,7 +285,7 @@ describe('AssistantPanel', () => {
 
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent("Lancer l'évaluation ?");
-    expect(dialog).toHaveTextContent('6 appels au modèle claude-test (5 recruteurs + synthèse).');
+    expect(dialog).toHaveTextContent("6 appels au modèle claude-test (5 recruteurs + synthèse ; jusqu'à 11 si des réponses sont à relancer).");
     expect(runEvaluation).not.toHaveBeenCalled();
     userEvent.click(within(dialog).getByRole('button', { name: 'Lancer' }));
 
