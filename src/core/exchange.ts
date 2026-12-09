@@ -21,7 +21,7 @@ export class ExchangeError extends Error {
 
 const lang = z.enum(['fr', 'en']);
 const themeId = z.enum(['default', 'axiome']);
-const templateId = z.enum(['two-columns', 'one-column']);
+const templateId = z.enum(['two-columns', 'one-column', 'modern']);
 const entryKind = z.enum(['experience', 'skill', 'softSkill', 'education', 'language', 'hobby', 'reference']);
 
 const textFields = z.record(z.string(), z.union([z.string(), z.array(z.string())]));

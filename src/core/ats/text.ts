@@ -35,7 +35,7 @@ export function normalize(s: string): string {
 }
 
 function readingOrder(cv: ResolvedCv): ResolvedSection[] {
-  if (cv.template === 'one-column') return cv.sections;
+  if (cv.template !== 'two-columns') return cv.sections;
   const ofKinds = (kinds: EntryKind[]) => cv.sections.filter((s) => kinds.includes(s.kind));
   return [...ofKinds(LEFT_KINDS), ...ofKinds(RIGHT_KINDS)];
 }

@@ -1,29 +1,16 @@
-import React, { useEffect, useState, type Ref } from 'react';
+import React, { type Ref } from 'react';
 import type { ResolvedCv, ResolvedItem, ResolvedSection } from 'core/resolve';
 import { visibleTextFields } from 'core/visibleText';
 import { listField, textField } from 'helpers/fields';
 import { Header, Page, Subtle } from 'templates/OneColumn.styled';
 import type { SectionTitles } from 'templates/sectionTitles';
+import usePhotoUrl from 'templates/usePhotoUrl';
 
 
 interface OneColumnProps {
   cv: ResolvedCv;
   titles: SectionTitles;
   containerRef?: Ref<HTMLDivElement>;
-}
-
-function usePhotoUrl(photo?: Blob): string | undefined {
-  const [url, setUrl] = useState<string>();
-  useEffect(() => {
-    if (!photo) {
-      setUrl(undefined);
-      return undefined;
-    }
-    const objectUrl = URL.createObjectURL(photo);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [photo]);
-  return url;
 }
 
 function Experience({ item: resolved }: { item: ResolvedItem }) {

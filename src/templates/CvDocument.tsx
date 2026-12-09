@@ -4,11 +4,13 @@ import i18n from 'i18n';
 import type { ResolvedCv } from 'core/resolve';
 import { CvPrintStyles } from 'styling/cv-print-styles';
 import { themes } from 'styling/theme';
+import Modern from 'templates/Modern';
 import OneColumn from 'templates/OneColumn';
 import TwoColumns from 'templates/TwoColumns';
 import usePageOverflow from 'templates/usePageOverflow';
 import type { SectionTitles } from 'templates/sectionTitles';
 
+const TEMPLATES = { 'two-columns': TwoColumns, 'one-column': OneColumn, modern: Modern } as const;
 
 interface CvDocumentProps {
   cv: ResolvedCv;
@@ -36,7 +38,7 @@ export default function CvDocument({ cv, onOverflowChange }: CvDocumentProps) {
     contact: t('sections.contact'),
   };
 
-  const Template = cv.template === 'one-column' ? OneColumn : TwoColumns;
+  const Template = TEMPLATES[cv.template];
 
   return (
     <ThemeProvider theme={themes[cv.theme]}>

@@ -56,7 +56,7 @@ Toujours remplir `fr` **et** `en` : la langue du CV d'abord, la traduction ensui
 
 ## Budget de longueur
 
-CV entier ≤ ~550 mots imprimés pour tenir une page en `one-column` (le CV principal du seed fait ~500 mots). Vérifier avec `words` dans la sortie de `npm run ats -- score`. Le débordement réel se vérifie dans l'app (« Le CV dépasse une page »).
+CV entier ≤ ~550 mots imprimés pour tenir une page en `modern` / `one-column` (le CV principal du seed fait ~500 mots). Vérifier avec `words` dans la sortie de `npm run ats -- score`. Le débordement réel se vérifie dans l'app (« Le CV dépasse une page »).
 
 ## Exemples avant / après (expérience `exp-0` du seed)
 

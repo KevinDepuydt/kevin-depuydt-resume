@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/native-select';
 
 const THEME_LABELS: Record<ThemeId, string> = { default: 'Défaut', axiome: 'Axiome' };
-const TEMPLATE_LABELS: Record<TemplateId, string> = { 'two-columns': 'Deux colonnes', 'one-column': 'Une colonne' };
+const TEMPLATE_LABELS: Record<TemplateId, string> = { 'two-columns': 'Deux colonnes', 'one-column': 'Une colonne', modern: 'Moderne (ATS)' };
 const NO_OFFER = '';
 
 /** DOM id of the « Offre liée » select, so the page can focus it. */

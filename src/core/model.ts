@@ -44,7 +44,7 @@ export interface CvSection {
   items: CvItem[];
 }
 
-export type TemplateId = 'two-columns' | 'one-column';
+export type TemplateId = 'two-columns' | 'one-column' | 'modern';
 
 export interface Cv {
   id: string;
