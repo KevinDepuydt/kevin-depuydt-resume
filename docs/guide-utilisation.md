@@ -107,7 +107,7 @@ La page de composition a trois zones :
 
 1. **Les panneaux de sections** (à gauche) : pour chaque section, cocher les entrées à inclure, choisir leur variante (**Variante de …**), modifier le texte de la variante (**Modifier le texte de …**), réordonner les sections (**Monter / Descendre la section**).
 2. **L'aperçu A4** au centre, mis à jour en direct.
-3. **Le panneau de droite** (sur grand écran, sinon sous l'aperçu) avec deux onglets : **Score ATS** (quand le CV est lié à une offre) et **Assistant** (voir [§6 bis](#l-assistant)).
+3. **Le panneau de droite** (sur grand écran, sinon sous l'aperçu) avec deux onglets : **Score ATS** (quand le CV est lié à une offre) et **Assistant** (voir [L'assistant](#lassistant)).
 
 **Réglages du CV** (barre du haut) :
 
@@ -190,7 +190,7 @@ L'onglet **Assistant** de la page de composition ouvre une discussion avec Claud
 
 - **Appliquer** : écrit la proposition (nouvelle variante, accroche, réorganisation des sections ou des entrées).
 - **Ignorer** : la proposition est écartée. Quand l'assistant en propose plusieurs variantes alternatives, appliquer l'une marque les autres « Non retenue ».
-- **Reformuler** : demande à l'assistant une nouvelle version de cette proposition (avec tes modifications du dossier si tu en as fait).
+- **Reformuler** : demande à l'assistant une nouvelle version de cette proposition ; si tu as modifié le texte du dossier dans la carte, ton texte modifié lui est envoyé avec la demande.
 - **Rétablir le texte précédent** (sur une proposition appliquée) : remet les variantes modifiées dans leur état d'avant.
 
 **Variantes dédiées.** Les textes écrits par l'assistant sont des variantes réservées au CV en cours (badge « CV : <nom> » dans la barre de variantes). Une variante n'est modifiée sur place que si elle est dédiée à ce CV et utilisée par aucun autre ; sinon une nouvelle variante est ajoutée et l'existante reste intacte. Supprimer un CV supprime ses variantes dédiées que plus aucun autre CV n'utilise.
@@ -199,7 +199,7 @@ L'onglet **Assistant** de la page de composition ouvre une discussion avec Claud
 
 **Propositions périmées.** Si tu modifies les données après qu'une proposition a été faite (texte, sélection, ordre), la carte affiche « Les données ont changé depuis cette proposition » et **Appliquer** est désactivé : demande-lui de la refaire.
 
-**Nouvelle discussion** (icône en haut du panneau) archive la discussion actuelle et en commence une vide ; les propositions déjà appliquées restent en place. Il y a une discussion active par CV, conservée dans le navigateur ; elle n'est **pas** incluse dans l'export.
+**Nouvelle discussion** (icône en haut du panneau) archive la discussion actuelle et en commence une vide ; les propositions déjà appliquées restent en place. Il y a une discussion active par CV, conservée dans le navigateur ; elle n'est **pas** incluse dans l'export, et un import complet supprime les discussions des CV absents du fichier importé.
 
 **Coût.** Chaque message déclenche plusieurs appels au modèle choisi dans **Réglages** (lecture du CV, calcul de score, propositions : jusqu'à 8 appels d'outils par message), facturés sur ta clé API.
 
