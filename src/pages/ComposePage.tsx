@@ -65,18 +65,21 @@ function Workspace({ cv, library, cvs, offers, offer }: WorkspaceProps) {
   const [warningsOpen, setWarningsOpen] = useState(true);
   const [focusOffer, setFocusOffer] = useState(false);
   const [tab, setTab] = useState<'ats' | 'assistant'>('ats');
-  const [pendingAsk, setPendingAsk] = useState<string | null>(null);
+  /** Targeted requests waiting for the assistant, sent one by one in order. */
+  const [pendingAsks, setPendingAsks] = useState<string[]>([]);
+  // The linked offer must exist: a CV can still point to a deleted one.
+  const canAsk = Boolean(offer);
   const bridge = useMemo(
     () => ({
-      canAsk: Boolean(cv.offerId),
+      canAsk,
       ask: (text: string) => {
         setTab('assistant');
-        setPendingAsk(text);
+        setPendingAsks((queue) => [...queue, text]);
       },
     }),
-    [cv.offerId],
+    [canAsk],
   );
-  const consumeAsk = useCallback(() => setPendingAsk(null), []);
+  const consumeAsk = useCallback(() => setPendingAsks((queue) => queue.slice(1)), []);
   const state = useMemo<AssistantState>(() => ({ library, cvs }), [library, cvs]);
   const evaluation = useEvaluation(cv, state, offer ?? undefined);
   const previewAreaRef = useRef<HTMLDivElement>(null);
@@ -240,7 +243,7 @@ function Workspace({ cv, library, cvs, offers, offer }: WorkspaceProps) {
             <TabsContent value="assistant" forceMount className="data-[state=inactive]:hidden">
               <AssistantPanel key={cv.id} cv={cv} library={library} cvs={cvs} offer={offer}
                 evaluation={evaluation}
-                pendingAsk={pendingAsk}
+                pendingAsk={pendingAsks[0] ?? null}
                 onAskConsumed={consumeAsk}
               />
             </TabsContent>

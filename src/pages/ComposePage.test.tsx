@@ -178,6 +178,45 @@ describe('ComposePage', () => {
       expect(runAssistantTurn).not.toHaveBeenCalled();
     });
 
+    it('is unavailable when the linked offer was deleted', async () => {
+      await saveCv({ ...cv, offerId: 'gone' });
+      await setSetting('anthropicApiKey', 'sk-test');
+      renderPage();
+      const button = await screen.findByRole('button', { name: "Améliorer pour l'offre" });
+      await screen.findByRole('region', { name: 'Aperçu' });
+      await new Promise((r) => setTimeout(r, 20));
+      expect(button).toHaveAccessibleDescription('Liez une offre pour améliorer');
+      userEvent.click(button);
+      expect(screen.getByRole('tab', { name: 'Score ATS' })).toHaveAttribute('aria-selected', 'true');
+      expect(runAssistantTurn).not.toHaveBeenCalled();
+    });
+
+    it('queues the requests made during a running turn and sends them one by one, in order', async () => {
+      await linkOffer();
+      let release!: () => void;
+      vi.mocked(runAssistantTurn)
+        .mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(turn); }))
+        .mockResolvedValue(turn);
+      renderPage();
+      userEvent.click(await screen.findByRole('button', { name: "Améliorer pour l'offre" }));
+      await waitFor(() => expect(runAssistantTurn).toHaveBeenCalledTimes(1));
+
+      userEvent.click(screen.getByRole('checkbox', { name: 'Réseaux' }));
+      await waitFor(() => expect(screen.getAllByRole('button', { name: "Améliorer pour l'offre" })).toHaveLength(2));
+      const [typescript, networks] = screen.getAllByRole('button', { name: "Améliorer pour l'offre" });
+      userEvent.click(networks);
+      userEvent.click(typescript);
+      expect(runAssistantTurn).toHaveBeenCalledTimes(1);
+      release();
+
+      await waitFor(() => expect(runAssistantTurn).toHaveBeenCalledTimes(3));
+      expect(vi.mocked(runAssistantTurn).mock.calls.map((c) => c[0].userText)).toEqual([
+        "Améliore « TypeScript » pour l'offre.",
+        "Améliore « Réseaux » pour l'offre.",
+        "Améliore « TypeScript » pour l'offre.",
+      ]);
+    });
+
     it('sends the request after the running turn ends', async () => {
       await linkOffer();
       let release!: () => void;

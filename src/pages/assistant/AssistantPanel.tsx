@@ -24,8 +24,9 @@ interface AssistantPanelProps {
   offer: JobOffer | null | undefined;
   /** Recruiter evaluations of this CV, shared with the ATS panel. */
   evaluation: EvaluationHandle;
-  /** A request from a targeted action, sent as soon as no turn is running. */
+  /** First queued request from a targeted action, sent as soon as no turn is running. */
   pendingAsk?: string | null;
+  /** Removes the request just sent from the queue (the next one then becomes `pendingAsk`). */
   onAskConsumed?: () => void;
 }
 

@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
 export interface AssistantBridgeValue {
-  /** False until an offer is linked: the targeted actions are about the offer. */
+  /** False until a linked offer is loaded (none linked, or deleted): the targeted actions are about the offer. */
   canAsk: boolean;
   /** Opens the assistant and sends the request (queued while a turn is running). */
   ask(text: string): void;
