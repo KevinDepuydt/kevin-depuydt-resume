@@ -367,3 +367,126 @@ describe('staleKeys', () => {
     expect(staleKeys(p, s1)).toEqual(['dossier/exp-0']);
   });
 });
+
+describe('newEntry', () => {
+  const withRigueur = (): AssistantState => {
+    const s = baseState();
+    s.library.entries.push({
+      id: 'soft-0',
+      kind: 'softSkill',
+      facts: {},
+      variants: [{ id: 'soft-0-default', name: 'Défaut', content: { fr: { label: 'Rigueur' }, en: { label: 'Rigor' } } }],
+    });
+    return s;
+  };
+  const newSoft = (label: string, over: Partial<Extract<ProposalPart, { type: 'newEntry' }>> = {}): ProposalPart => ({
+    type: 'newEntry',
+    kind: 'softSkill',
+    facts: {},
+    content: { fr: { label }, en: { label: `${label} (en)` } },
+    addToCv: true,
+    ...over,
+  });
+  const valid = (body: ProposalBody, s = withRigueur(), over: Partial<Proposal> = {}) => {
+    const { fingerprints: _f, ...rest } = proposal(body, s, over);
+    return validateProposal(rest, s);
+  };
+
+  it('creates the entry with a dedicated variant and adds it to the CV at position', () => {
+    const s0 = withRigueur();
+    cv(s0, 'cv1').sections.push({ kind: 'softSkill', items: [{ entryId: 'soft-0', variantId: 'soft-0-default' }] });
+    const before = structuredClone(s0);
+    const next = applyProposal(s0, proposal(newSoft('Autonomie', { position: 0 }), s0), opts('e1', 'v1')).state;
+
+    expect(entry(next, 'e1')).toEqual({
+      id: 'e1',
+      kind: 'softSkill',
+      facts: {},
+      variants: [
+        { id: 'v1', name: 'CV 1 · 2026-12-09', cvId: 'cv1', content: { fr: { label: 'Autonomie' }, en: { label: 'Autonomie (en)' } } },
+      ],
+    });
+    expect(cv(next, 'cv1').sections[1].items).toEqual([
+      { entryId: 'e1', variantId: 'v1' },
+      { entryId: 'soft-0', variantId: 'soft-0-default' },
+    ]);
+    expect(cv(next, 'cv2')).toEqual(cv(s0, 'cv2'));
+    expect(s0).toEqual(before);
+  });
+
+  it('creates the section at the end when absent', () => {
+    const s0 = withRigueur();
+    const next = applyProposal(s0, proposal(newSoft('Autonomie'), s0), opts('e1', 'v1')).state;
+    expect(cv(next, 'cv1').sections.at(-1)).toEqual({ kind: 'softSkill', items: [{ entryId: 'e1', variantId: 'v1' }] });
+  });
+
+  it('addToCv false adds nothing to the CV', () => {
+    const s0 = withRigueur();
+    const next = applyProposal(s0, proposal(newSoft('Autonomie', { addToCv: false }), s0), opts('e1', 'v1')).state;
+    expect(entry(next, 'e1').variants).toHaveLength(1);
+    expect(cv(next, 'cv1')).toEqual(cv(s0, 'cv1'));
+  });
+
+  it('accepts a valid new entry', () => {
+    expect(valid(newSoft('Autonomie'))).toEqual([]);
+    expect(
+      valid({
+        type: 'newEntry',
+        kind: 'reference',
+        facts: { name: 'Jane Doe' },
+        content: { fr: { job: 'CTO' }, en: { job: 'CTO' } },
+        addToCv: false,
+      }),
+    ).toEqual([]);
+  });
+
+  it('rejects a duplicate of an existing entry of the same kind (normalized FR label)', () => {
+    expect(valid(newSoft(' rigueur '))).toEqual(['Cette entrée existe déjà (soft-0) : proposez une variante ou un ajout au CV']);
+    expect(valid(newSoft('Rigueur', { kind: 'hobby' }))).toEqual([]);
+  });
+
+  it('rejects two identical new entries in the same group', () => {
+    expect(valid({ type: 'group', parts: [newSoft('Autonomie'), newSoft('autonomie')] })).toHaveLength(1);
+  });
+
+  it('rejects a missing required field, an unknown kind or empty content', () => {
+    expect(valid(newSoft(''))).toHaveLength(1);
+    expect(
+      valid({
+        type: 'newEntry',
+        kind: 'experience',
+        facts: { company: 'X' },
+        content: { fr: { title: 'Dev' }, en: { title: 'Dev' } },
+        addToCv: true,
+      }),
+    ).toEqual(['Nouvelle entrée (experience) : champ obligatoire manquant : date']);
+    expect(
+      valid({ type: 'newEntry', kind: 'reference', facts: {}, content: { fr: { job: 'CTO' }, en: { job: 'CTO' } }, addToCv: true }),
+    ).toEqual(['Nouvelle entrée (reference) : champ obligatoire manquant : facts.name']);
+    expect(valid(newSoft('X', { kind: 'nope' as never }))).toEqual(['Type d\'entrée inconnu : nope']);
+    expect(
+      valid({ type: 'newEntry', kind: 'softSkill', facts: {}, content: { fr: { label: 'A' }, en: { label: ' ' } }, addToCv: true }),
+    ).not.toEqual([]);
+  });
+
+  it('rejects a dossier part on an entry created in the same group', () => {
+    expect(
+      valid(
+        { type: 'group', parts: [newSoft('Autonomie'), { type: 'dossier', entryId: 'new', section: 'Projets', text: 'P' }] },
+        withRigueur(),
+        { usesChatFacts: true },
+      ),
+    ).toEqual(['Un ajout au dossier doit viser une entrée existante']);
+  });
+
+  it('is fingerprinted as absent and becomes stale once an identical entry exists', () => {
+    const s0 = withRigueur();
+    const a = proposal(newSoft('Autonomie'), s0, { id: 'a' });
+    const b = proposal(newSoft('autonomie'), s0, { id: 'b' });
+    expect(b.fingerprints).toEqual({ 'new/softSkill/autonomie': 'absent' });
+    expect(staleKeys(b, s0)).toEqual([]);
+
+    const s1 = applyProposal(s0, a, opts('e1', 'v1')).state;
+    expect(staleKeys(b, s1)).toEqual(['new/softSkill/autonomie']);
+  });
+});

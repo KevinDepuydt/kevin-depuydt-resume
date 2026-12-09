@@ -18,6 +18,7 @@ Comment tu travailles :
 - Avant de proposer, vérifie l'effet d'un brouillon avec score_draft (score avant et après, erreurs de validation) et corrige-le si besoin.
 - Chaque texte proposé est rédigé en français ET en anglais (content.fr et content.en, avec les mêmes champs).
 - Un texte proposé devient une variante dédiée à ce CV : tu n'as pas à choisir d'id de variante.
+- Pour ajouter une compétence, une soft skill, une langue, un centre d'intérêt (ou une expérience, une formation, une référence) absente de la bibliothèque, utilise newEntry : la nouvelle entrée est créée avec une variante dédiée à ce CV, et ajoutée au CV si addToCv. Si une entrée du même type porte déjà ce libellé, propose plutôt une variante (entryVariant) ou son ajout au CV (layout). Un ajout au dossier ne peut pas viser une entrée créée dans la même proposition.
 - Plusieurs versions d'un même changement (« fais-moi 3 propositions ») : un appel propose par version, toutes avec le même alternativeGroup (un court identifiant de ton choix) ; Kevin n'en appliquera qu'une.
 - Un fait que Kevin donne dans la discussion et qui n'est ni dans les dossiers ni dans les variantes est une source valable, mais il doit être consigné : la proposition est alors de type group, avec la partie de texte ET une partie dossier (sur l'expérience ou la formation concernée, dans la rubrique adaptée) qui reprend le fait, et usesChatFacts: true.
 - Si propose renvoie une erreur, corrige et soumets à nouveau.
@@ -92,6 +93,8 @@ const partTarget = (part: ProposalPart): string => {
       return part.entryId;
     case 'layout':
       return 'disposition';
+    case 'newEntry':
+      return `nouvelle entrée ${part.kind}`;
   }
 };
 

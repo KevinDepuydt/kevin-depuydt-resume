@@ -493,5 +493,37 @@ describe('repository', () => {
       expect(variants).toHaveLength(1);
       expect(variants[0].cvId).toBeUndefined();
     });
+
+    it('applies a newEntry proposal: the new entry is written and survives the CV deletion', async () => {
+      await setup();
+      const body: Proposal['body'] = {
+        type: 'newEntry',
+        kind: 'softSkill',
+        facts: {},
+        content: { fr: { label: 'Autonomie' }, en: { label: 'Autonomy' } },
+        addToCv: true,
+      };
+      const message = (await proposalMessage('pn')) as Extract<ChatMessage, { role: 'proposal' }>;
+      const library = await getLibrary();
+      const cvs = await db.cvs.toArray();
+      const fingerprints = fingerprintsFor(body, cvs.find((c) => c.id === 'cv1')!, { library, cvs });
+      await appendMessages('cv1', [{ ...message, proposal: { ...message.proposal, body, fingerprints } }]);
+
+      await applyProposalMessage('cv1', 'm-pn');
+
+      const created = (await db.entries.where('kind').equals('softSkill').toArray()).find((e) =>
+        e.variants.some((v) => v.content.fr.label === 'Autonomie'),
+      )!;
+      expect(created.variants).toHaveLength(1);
+      expect(created.variants[0]).toMatchObject({ name: `CV un · ${new Date().toISOString().slice(0, 10)}`, cvId: 'cv1' });
+      const sections = (await getCv('cv1'))!.sections;
+      expect(sections.at(-1)).toEqual({ kind: 'softSkill', items: [{ entryId: created.id, variantId: created.variants[0].id }] });
+      expect((await activeMessage('m-pn')).status).toBe('applied');
+
+      await deleteCv('cv1');
+      const kept = (await db.entries.get(created.id))!;
+      expect(kept.variants).toHaveLength(1);
+      expect(kept.variants[0].cvId).toBeUndefined();
+    });
   });
 });

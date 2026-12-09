@@ -134,6 +134,14 @@ function partTarget(part: ProposalPart, cv: Cv | undefined, after: AssistantStat
       const entry = after.library.entries.find((e) => e.id === part.entryId);
       return `Dossier · ${entry?.facts.company ?? entry?.facts.school ?? part.entryId}`;
     }
+    case 'newEntry': {
+      const content = part.content[cv?.lang ?? 'fr'] ?? part.content.fr;
+      const label =
+        part.kind === 'reference'
+          ? part.facts.name
+          : ['label', 'title', 'diploma'].map((key) => asText(content?.[key]).trim()).find(Boolean);
+      return `Nouvelle entrée · ${KIND_LABEL[part.kind]} · ${label || '?'}`;
+    }
     case 'entryVariant': {
       const entry = after.library.entries.find((e) => e.id === part.entryId);
       if (!entry) return part.entryId;
@@ -167,6 +175,8 @@ function partDiffs(part: ProposalPart, before: AssistantState, after: AssistantS
       const a = read(after);
       return b === a ? [] : [{ label: part.section, lang: 'fr', before: b, after: a }];
     }
+    case 'newEntry':
+      return contentDiffs(undefined, part.content, false);
     case 'layout': {
       const b = layoutText(cvBefore, before);
       const a = layoutText(cvAfter, after);

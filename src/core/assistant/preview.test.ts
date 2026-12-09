@@ -137,3 +137,26 @@ describe('previewProposal', () => {
     expect(p.target).toBe('Expérience · Lead dev — Beta');
   });
 });
+
+describe('previewProposal — newEntry', () => {
+  it('labels the new entry and diffs from empty', () => {
+    const p = previewProposal(
+      make({ type: 'newEntry', kind: 'softSkill', facts: {}, content: loc({ label: 'Autonomie' }, { label: 'Autonomy' }), addToCv: true }),
+      state(), offer, {}, now,
+    );
+    expect(p.target).toBe('Nouvelle entrée · Soft skill · Autonomie');
+    expect(p.diffs).toEqual([
+      { label: 'Libellé', lang: 'fr', before: '', after: 'Autonomie' },
+      { label: 'Libellé', lang: 'en', before: '', after: 'Autonomy' },
+    ]);
+    expect(p.wordsAfter).toBeGreaterThan(p.wordsBefore);
+  });
+
+  it('labels a new reference with its name', () => {
+    const p = previewProposal(
+      make({ type: 'newEntry', kind: 'reference', facts: { name: 'Jane Doe' }, content: loc({ job: 'CTO' }, { job: 'CTO' }), addToCv: false }),
+      state(), undefined, {}, now,
+    );
+    expect(p.target).toBe('Nouvelle entrée · Référence · Jane Doe');
+  });
+});

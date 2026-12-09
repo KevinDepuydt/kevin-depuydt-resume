@@ -287,6 +287,60 @@ describe('runAssistantTurn', () => {
     expect(parsed.errors).toEqual([]);
   });
 
+  it('propose with a newEntry, alone or in a group: accepted, absent fingerprint', async () => {
+    const newEntry = {
+      type: 'newEntry',
+      kind: 'softSkill',
+      facts: {},
+      content: { fr: { label: 'Autonomie' }, en: { label: 'Autonomy' } },
+      addToCv: true,
+      position: 0,
+    };
+    const { client, calls } = scriptedClient([
+      message('tool_use', [
+        toolUse('propose', { rationale: 'R.', usesChatFacts: false, body: newEntry }),
+        toolUse('propose', { rationale: 'R.', usesChatFacts: false, body: { type: 'group', parts: [newEntry, validBody] } }),
+        toolUse('score_draft', { body: newEntry }),
+      ]),
+      message('end_turn', [textBlock('Ok.')]),
+    ]);
+    const { promise, proposals } = turn(client);
+    await promise;
+    expect(proposals).toHaveLength(2);
+    expect(proposals[0].fingerprints).toEqual({ 'new/softSkill/autonomie': 'absent' });
+    const results = toolResults(calls[1]);
+    expect(results.map((r) => r.is_error ?? false)).toEqual([false, false, false]);
+    expect(JSON.parse(resultText(results[2])).errors).toEqual([]);
+  });
+
+  it('propose with an invalid newEntry: is_error', async () => {
+    const { client, calls } = scriptedClient([
+      message('tool_use', [
+        toolUse('propose', {
+          rationale: 'R.',
+          usesChatFacts: false,
+          body: { type: 'newEntry', kind: 'softSkill', facts: {}, content: { fr: { label: '' }, en: { label: '' } }, addToCv: true },
+        }),
+        toolUse('propose', { rationale: 'R.', usesChatFacts: false, body: { type: 'newEntry', kind: 'planet', facts: {}, content: {}, addToCv: true } }),
+      ]),
+      message('end_turn', [textBlock('Ok.')]),
+    ]);
+    const { promise, proposals } = turn(client);
+    await promise;
+    expect(proposals).toEqual([]);
+    expect(toolResults(calls[1]).map((r) => r.is_error)).toEqual([true, true]);
+  });
+
+  it('the propose JSON schema accepts newEntry, alone and in a group', async () => {
+    const { client, calls } = scriptedClient([message('end_turn', [textBlock('Ok.')])]);
+    await turn(client).promise;
+    const propose = calls[0].tools!.find((t) => (t as { name: string }).name === 'propose') as { input_schema: { properties: { body: { anyOf: { properties: { type: { const?: string }; parts?: { items: { anyOf: { properties: { type: { const: string } } }[] } } } }[] } } } };
+    const body = propose.input_schema.properties.body.anyOf;
+    expect(body.map((b) => b.properties.type.const)).toContain('newEntry');
+    const group = body.find((b) => b.properties.type.const === 'group')!;
+    expect(group.properties.parts!.items.anyOf.map((b) => b.properties.type.const)).toContain('newEntry');
+  });
+
   it(`stops after ${MAX_TOOL_CALLS} tool calls`, async () => {
     const responses = Array.from({ length: 9 }, () => message('tool_use', [toolUse('get_cv', {})]));
     const { client, calls } = scriptedClient(responses);

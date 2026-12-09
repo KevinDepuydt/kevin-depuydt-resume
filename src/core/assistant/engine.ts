@@ -88,6 +88,14 @@ const PartSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('dossier'), entryId: z.string(), section: z.enum(DOSSIER_SECTIONS), text: z.string() }),
   z.object({ type: z.literal('layout'), ops: z.array(LayoutOpSchema) }),
+  z.object({
+    type: z.literal('newEntry'),
+    kind: z.enum(ENTRY_KINDS),
+    facts: z.record(z.string(), z.string()),
+    content: localized(TextFieldsSchema),
+    addToCv: z.boolean(),
+    position: z.number().int().optional(),
+  }),
 ]);
 
 const BodySchema = z.union([PartSchema, z.object({ type: z.literal('group'), parts: z.array(PartSchema) })]);
@@ -190,6 +198,21 @@ const PART_JSON = {
         text: { type: 'string' },
       },
       required: ['type', 'entryId', 'section', 'text'],
+      additionalProperties: false,
+    },
+    {
+      type: 'object',
+      description:
+        "Nouvelle entrée de la bibliothèque, absente jusqu'ici (compétence, soft skill, langue…), avec une variante dédiée à ce CV ; ajoutée au CV (à position dans sa section) si addToCv. Champs obligatoires, FR + EN : label (skill, softSkill, language, hobby), title et date (experience), diploma (education), job (reference, avec facts.name). facts : données non traduites (experience : company… ; reference : name).",
+      properties: {
+        type: { const: 'newEntry' },
+        kind: { type: 'string', enum: [...ENTRY_KINDS] },
+        facts: { type: 'object', additionalProperties: { type: 'string' } },
+        content: localizedJson(TEXT_FIELDS_JSON),
+        addToCv: { type: 'boolean' },
+        position: { type: 'integer' },
+      },
+      required: ['type', 'kind', 'facts', 'content', 'addToCv'],
       additionalProperties: false,
     },
     {
