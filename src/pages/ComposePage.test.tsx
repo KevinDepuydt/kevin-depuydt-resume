@@ -4,9 +4,8 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cv, Entry } from 'core/model';
 import { db } from 'db/db';
-import { saveCv, saveEntry, saveProfile } from 'db/repository';
+import { saveCv, saveEntry, saveOffer, saveProfile, setSetting } from 'db/repository';
 import { runAssistantTurn } from 'core/assistant/engine';
-import { saveOffer, setSetting } from 'db/repository';
 import ComposePage from 'pages/ComposePage';
 
 vi.mock('core/assistant/engine');
@@ -172,7 +171,11 @@ describe('ComposePage', () => {
 
     it('is disabled without a linked offer', async () => {
       renderPage();
-      expect(await screen.findByRole('button', { name: "Améliorer pour l'offre" })).toBeDisabled();
+      const button = await screen.findByRole('button', { name: "Améliorer pour l'offre" });
+      expect(button).toHaveAccessibleDescription('Liez une offre pour améliorer');
+      userEvent.click(button);
+      expect(screen.getByRole('tab', { name: 'Score ATS' })).toHaveAttribute('aria-selected', 'true');
+      expect(runAssistantTurn).not.toHaveBeenCalled();
     });
 
     it('sends the request after the running turn ends', async () => {

@@ -101,141 +101,141 @@ function Workspace({ cv, library, cvs, offers, offer }: WorkspaceProps) {
 
   return (
     <AssistantBridgeContext.Provider value={bridge}>
-    <div className="@container -mx-6 -mb-6 h-[calc(100svh-4.25rem)] border-t">
-    <div className="grid h-full grid-cols-[400px_minmax(0,1fr)] @min-[1150px]:grid-cols-[400px_minmax(0,1fr)_320px]">
-      <div className="flex flex-col gap-3 overflow-y-auto border-r p-4">
-        <Collapsible open={settingsOpen} onOpenChange={setSettingsOpen} className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <h1 className="truncate text-lg font-semibold tracking-tight">{cv.name}</h1>
-            <div className="flex shrink-0 items-center">
-              <IconAction label="Imprimer" icon={Printer} asChild>
-                <Link to={`/cv/${cv.id}/print`} target="_blank" rel="noopener" />
-              </IconAction>
-              <IconAction
-                label="Réglages du CV"
-                icon={SlidersHorizontal}
-                variant={settingsOpen ? 'secondary' : 'ghost'}
-                aria-expanded={settingsOpen}
-                aria-controls="cv-settings"
-                onClick={() => setSettingsOpen((open) => !open)}
-              />
+      <div className="@container -mx-6 -mb-6 h-[calc(100svh-4.25rem)] border-t">
+      <div className="grid h-full grid-cols-[400px_minmax(0,1fr)] @min-[1150px]:grid-cols-[400px_minmax(0,1fr)_320px]">
+        <div className="flex flex-col gap-3 overflow-y-auto border-r p-4">
+          <Collapsible open={settingsOpen} onOpenChange={setSettingsOpen} className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="truncate text-lg font-semibold tracking-tight">{cv.name}</h1>
+              <div className="flex shrink-0 items-center">
+                <IconAction label="Imprimer" icon={Printer} asChild>
+                  <Link to={`/cv/${cv.id}/print`} target="_blank" rel="noopener" />
+                </IconAction>
+                <IconAction
+                  label="Réglages du CV"
+                  icon={SlidersHorizontal}
+                  variant={settingsOpen ? 'secondary' : 'ghost'}
+                  aria-expanded={settingsOpen}
+                  aria-controls="cv-settings"
+                  onClick={() => setSettingsOpen((open) => !open)}
+                />
+              </div>
             </div>
-          </div>
-          <CollapsibleContent id="cv-settings">
-            <CvSettingsBar cv={cv} library={library} offers={offers} onChange={save} />
-          </CollapsibleContent>
-        </Collapsible>
-        {resolved.warnings.length > 0 && (
-          <Collapsible
-            open={warningsOpen}
-            onOpenChange={setWarningsOpen}
-            className="rounded-lg border border-amber-300 bg-amber-50 text-amber-950"
-          >
-            <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium">
-              <AlertTriangle className="size-4 shrink-0" />
-              <span id="missing-translations" className="flex-1">
-                Traductions manquantes
-              </span>
-              <span className="text-xs">({resolved.warnings.length})</span>
-              <ChevronDown className={`size-4 shrink-0 transition-transform ${warningsOpen ? 'rotate-180' : ''}`} />
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <ul
-                aria-labelledby="missing-translations"
-                className="max-h-40 list-disc space-y-1 overflow-y-auto px-3 pb-3 pl-7 text-xs"
-              >
-                {resolved.warnings.map((warning, index) => (
-                  <li key={index}>{warning}</li>
-                ))}
-              </ul>
+            <CollapsibleContent id="cv-settings">
+              <CvSettingsBar cv={cv} library={library} offers={offers} onChange={save} />
             </CollapsibleContent>
           </Collapsible>
-        )}
-        {panelKinds(cv).map((kind) => {
-          const index = cv.sections.findIndex((s) => s.kind === kind);
-          const inCv = index !== -1;
-          return (
-            <SectionPanel
-              key={kind}
-              cv={cv}
-              kind={kind}
-              title={KIND_TITLES[kind]}
-              entries={library.entries.filter((e) => e.kind === kind)}
-              onChange={save}
-              onMoveUp={inCv && index > 0 ? () => moveTo(kind, -1) : undefined}
-              onMoveDown={inCv && index < cv.sections.length - 1 ? () => moveTo(kind, 1) : undefined}
-              showMoveButtons={inCv}
-            />
-          );
-        })}
-      </div>
-      <div className="overflow-y-auto bg-muted/40 @min-[1150px]:contents">
-      <div className="p-4 @min-[1150px]:overflow-y-auto @min-[1150px]:bg-muted/40">
-        <div ref={previewAreaRef} className="mx-auto flex max-w-[794px] flex-col items-center gap-3">
-          {overflows && (
-            <p
-              role="status"
-              className="flex items-center gap-2 self-stretch rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+          {resolved.warnings.length > 0 && (
+            <Collapsible
+              open={warningsOpen}
+              onOpenChange={setWarningsOpen}
+              className="rounded-lg border border-amber-300 bg-amber-50 text-amber-950"
             >
-              <AlertTriangle className="size-4 shrink-0" />
-              Le CV dépasse une page
-            </p>
+              <CollapsibleTrigger className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium">
+                <AlertTriangle className="size-4 shrink-0" />
+                <span id="missing-translations" className="flex-1">
+                  Traductions manquantes
+                </span>
+                <span className="text-xs">({resolved.warnings.length})</span>
+                <ChevronDown className={`size-4 shrink-0 transition-transform ${warningsOpen ? 'rotate-180' : ''}`} />
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <ul
+                  aria-labelledby="missing-translations"
+                  className="max-h-40 list-disc space-y-1 overflow-y-auto px-3 pb-3 pl-7 text-xs"
+                >
+                  {resolved.warnings.map((warning, index) => (
+                    <li key={index}>{warning}</li>
+                  ))}
+                </ul>
+              </CollapsibleContent>
+            </Collapsible>
           )}
-          <section
-            aria-label="Aperçu"
-            className="overflow-hidden bg-white shadow-lg ring-1 ring-black/10"
-            style={{ width: `calc(210mm * ${scale})`, height: `calc(297mm * ${scale})` }}
-          >
-            <div style={{ width: '210mm', transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-              <CvDocument cv={resolved} onOverflowChange={setOverflows} />
-            </div>
-          </section>
+          {panelKinds(cv).map((kind) => {
+            const index = cv.sections.findIndex((s) => s.kind === kind);
+            const inCv = index !== -1;
+            return (
+              <SectionPanel
+                key={kind}
+                cv={cv}
+                kind={kind}
+                title={KIND_TITLES[kind]}
+                entries={library.entries.filter((e) => e.kind === kind)}
+                onChange={save}
+                onMoveUp={inCv && index > 0 ? () => moveTo(kind, -1) : undefined}
+                onMoveDown={inCv && index < cv.sections.length - 1 ? () => moveTo(kind, 1) : undefined}
+                showMoveButtons={inCv}
+              />
+            );
+          })}
+        </div>
+        <div className="overflow-y-auto bg-muted/40 @min-[1150px]:contents">
+        <div className="p-4 @min-[1150px]:overflow-y-auto @min-[1150px]:bg-muted/40">
+          <div ref={previewAreaRef} className="mx-auto flex max-w-[794px] flex-col items-center gap-3">
+            {overflows && (
+              <p
+                role="status"
+                className="flex items-center gap-2 self-stretch rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+              >
+                <AlertTriangle className="size-4 shrink-0" />
+                Le CV dépasse une page
+              </p>
+            )}
+            <section
+              aria-label="Aperçu"
+              className="overflow-hidden bg-white shadow-lg ring-1 ring-black/10"
+              style={{ width: `calc(210mm * ${scale})`, height: `calc(297mm * ${scale})` }}
+            >
+              <div style={{ width: '210mm', transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+                <CvDocument cv={resolved} onOverflowChange={setOverflows} />
+              </div>
+            </section>
+          </div>
+        </div>
+        <aside
+          data-ats-panel
+          data-screen-only
+          className="border-t bg-background p-4 @min-[1150px]:overflow-y-auto @min-[1150px]:border-t-0 @min-[1150px]:border-l"
+        >
+          <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
+            <TabsList className="w-full">
+              <TabsTrigger value="ats">Score ATS</TabsTrigger>
+              <TabsTrigger value="assistant">Assistant</TabsTrigger>
+            </TabsList>
+            <TabsContent value="ats">
+              {cv.offerId ? (
+                <AtsPanel cv={cv} library={library} offer={offer} overflowsOnePage={overflows} onChange={save} />
+              ) : (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <Link2 className="size-4" />
+                      Lier une offre
+                    </CardTitle>
+                    <CardDescription>
+                      Liez une offre d'emploi pour obtenir un score ATS et des suggestions d'amélioration.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Button variant="outline" size="sm" onClick={linkOffer}>
+                      Lier une offre
+                    </Button>
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
+            {/* Kept mounted so a turn in progress survives switching tabs. */}
+            <TabsContent value="assistant" forceMount className="data-[state=inactive]:hidden">
+              <AssistantPanel key={cv.id} cv={cv} library={library} cvs={cvs} offer={offer}
+                pendingAsk={pendingAsk}
+                onAskConsumed={consumeAsk}
+              />
+            </TabsContent>
+          </Tabs>
+        </aside>
         </div>
       </div>
-      <aside
-        data-ats-panel
-        data-screen-only
-        className="border-t bg-background p-4 @min-[1150px]:overflow-y-auto @min-[1150px]:border-t-0 @min-[1150px]:border-l"
-      >
-        <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
-          <TabsList className="w-full">
-            <TabsTrigger value="ats">Score ATS</TabsTrigger>
-            <TabsTrigger value="assistant">Assistant</TabsTrigger>
-          </TabsList>
-          <TabsContent value="ats">
-            {cv.offerId ? (
-              <AtsPanel cv={cv} library={library} offer={offer} overflowsOnePage={overflows} onChange={save} />
-            ) : (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <Link2 className="size-4" />
-                    Lier une offre
-                  </CardTitle>
-                  <CardDescription>
-                    Liez une offre d'emploi pour obtenir un score ATS et des suggestions d'amélioration.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Button variant="outline" size="sm" onClick={linkOffer}>
-                    Lier une offre
-                  </Button>
-                </CardContent>
-              </Card>
-            )}
-          </TabsContent>
-          {/* Kept mounted so a turn in progress survives switching tabs. */}
-          <TabsContent value="assistant" forceMount className="data-[state=inactive]:hidden">
-            <AssistantPanel key={cv.id} cv={cv} library={library} cvs={cvs} offer={offer}
-              pendingAsk={pendingAsk}
-              onAskConsumed={consumeAsk}
-            />
-          </TabsContent>
-        </Tabs>
-      </aside>
       </div>
-    </div>
-    </div>
     </AssistantBridgeContext.Provider>
   );
 }

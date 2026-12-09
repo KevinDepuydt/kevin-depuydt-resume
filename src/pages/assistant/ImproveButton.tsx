@@ -8,9 +8,8 @@ export default function ImproveButton({ target }: { target: string }) {
   return (
     <IconAction
       label="Améliorer pour l'offre"
-      tooltip={canAsk ? undefined : 'Liez une offre pour améliorer'}
+      unavailableReason={canAsk ? undefined : 'Liez une offre pour améliorer'}
       icon={Sparkles}
-      disabled={!canAsk}
       onClick={() => ask(improveMessage(target))}
     />
   );

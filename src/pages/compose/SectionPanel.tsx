@@ -9,6 +9,7 @@ import {
 } from '@dnd-kit/sortable';
 import type { Cv, CvItem, Entry, EntryKind, Lang } from 'core/model';
 import { updateEntry } from 'db/repository';
+import ImproveButton from 'pages/assistant/ImproveButton';
 import { moveItem, setVariant, toggleItem } from 'pages/compose/compose';
 import IconAction from 'components/page/IconAction';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +18,6 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { NativeSelect } from '@/components/ui/native-select';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import ImproveButton from 'pages/assistant/ImproveButton';
 import VariantEditor from 'pages/library/VariantEditor';
 
 /** Display label of an entry, read from the given variant in `lang` with fallback to the other language. */
