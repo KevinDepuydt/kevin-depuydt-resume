@@ -159,10 +159,19 @@ describe('ComposePage', () => {
       vi.mocked(runAssistantTurn).mockResolvedValue(turn);
     });
 
+    /** The improve buttons once the linked offer is loaded (they stay unavailable until then). */
+    const availableImproveButtons = async (count = 1) =>
+      waitFor(() => {
+        const buttons = screen.getAllByRole('button', { name: "Améliorer pour l'offre" });
+        expect(buttons).toHaveLength(count);
+        for (const button of buttons) expect(button).not.toHaveAttribute('aria-disabled');
+        return buttons;
+      });
+
     it('switches to the Assistant tab and sends the request', async () => {
       await linkOffer();
       renderPage();
-      userEvent.click(await screen.findByRole('button', { name: "Améliorer pour l'offre" }));
+      userEvent.click((await availableImproveButtons())[0]);
 
       expect(await screen.findByRole('tab', { name: 'Assistant' })).toHaveAttribute('aria-selected', 'true');
       await waitFor(() => expect(runAssistantTurn).toHaveBeenCalledTimes(1));
@@ -198,12 +207,11 @@ describe('ComposePage', () => {
         .mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(turn); }))
         .mockResolvedValue(turn);
       renderPage();
-      userEvent.click(await screen.findByRole('button', { name: "Améliorer pour l'offre" }));
+      userEvent.click((await availableImproveButtons())[0]);
       await waitFor(() => expect(runAssistantTurn).toHaveBeenCalledTimes(1));
 
       userEvent.click(screen.getByRole('checkbox', { name: 'Réseaux' }));
-      await waitFor(() => expect(screen.getAllByRole('button', { name: "Améliorer pour l'offre" })).toHaveLength(2));
-      const [typescript, networks] = screen.getAllByRole('button', { name: "Améliorer pour l'offre" });
+      const [typescript, networks] = await availableImproveButtons(2);
       userEvent.click(networks);
       userEvent.click(typescript);
       expect(runAssistantTurn).toHaveBeenCalledTimes(1);
@@ -224,13 +232,12 @@ describe('ComposePage', () => {
         .mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(turn); }))
         .mockResolvedValue(turn);
       renderPage();
-      userEvent.click(await screen.findByRole('button', { name: "Améliorer pour l'offre" }));
+      userEvent.click((await availableImproveButtons())[0]);
       await waitFor(() => expect(runAssistantTurn).toHaveBeenCalledTimes(1));
 
       userEvent.click(screen.getByRole('checkbox', { name: 'Réseaux' }));
       await waitFor(async () => expect(await db.cvs.get('cv1')).toMatchObject({ sections: [{ items: [{}, {}] }] }));
-      await waitFor(() => expect(screen.getAllByRole('button', { name: "Améliorer pour l'offre" })).toHaveLength(2));
-      userEvent.click(screen.getAllByRole('button', { name: "Améliorer pour l'offre" })[1]);
+      userEvent.click((await availableImproveButtons(2))[1]);
       expect(runAssistantTurn).toHaveBeenCalledTimes(1);
       release();
 
