@@ -107,7 +107,7 @@ La page de composition a trois zones :
 
 1. **Les panneaux de sections** (à gauche) : pour chaque section, cocher les entrées à inclure, choisir leur variante (**Variante de …**), modifier le texte de la variante (**Modifier le texte de …**), réordonner les sections (**Monter / Descendre la section**).
 2. **L'aperçu A4** au centre, mis à jour en direct.
-3. **Le panneau Score ATS** (à droite sur grand écran, sinon sous l'aperçu) quand le CV est lié à une offre.
+3. **Le panneau de droite** (sur grand écran, sinon sous l'aperçu) avec deux onglets : **Score ATS** (quand le CV est lié à une offre) et **Assistant** (voir [§6 bis](#l-assistant)).
 
 **Réglages du CV** (barre du haut) :
 
@@ -179,6 +179,29 @@ Score final = score mots-clés − pénalités, borné entre 0 et 100, puis plaf
 - **Conseils** (sans pénalité) : part des puces qui contiennent un chiffre ; sigles imprimés sans leur forme longue (ou l'inverse), par ex. écrire « intégration continue (CI/CD) ».
 
 > Le score est un repère, pas une fin en soi. Un CV à 100 qui se lit mal sera écarté par le recruteur humain qui le lit ensuite.
+
+## L'assistant
+
+L'onglet **Assistant** de la page de composition ouvre une discussion avec Claude à propos du CV en cours. Il faut une clé API dans **Réglages** (sinon un message te renvoie vers la page). Si le CV est lié à une offre, l'assistant s'en sert pour adapter les textes ; sans offre, il peut réécrire et consigner des faits, mais pas adapter à une offre.
+
+**Discuter.** Écris dans la zone « Message » (Entrée envoie, Maj+Entrée saute une ligne) : « réécris l'accroche », « mets l'expérience X en avant », « remonte les compétences React »… L'assistant lit le CV, peut en calculer le score ATS et te répond par du texte et des **propositions**.
+
+**Les propositions** sont des cartes qui montrent les différences champ par champ (ancien texte barré, nouveau texte), le score ATS avant → après (pénalités ajoutées ou retirées) et le nombre de mots. Rien n'est écrit tant que tu ne cliques pas :
+
+- **Appliquer** : écrit la proposition (nouvelle variante, accroche, réorganisation des sections ou des entrées).
+- **Ignorer** : la proposition est écartée. Quand l'assistant en propose plusieurs variantes alternatives, appliquer l'une marque les autres « Non retenue ».
+- **Reformuler** : demande à l'assistant une nouvelle version de cette proposition (avec tes modifications du dossier si tu en as fait).
+- **Rétablir le texte précédent** (sur une proposition appliquée) : remet les variantes modifiées dans leur état d'avant.
+
+**Variantes dédiées.** Les textes écrits par l'assistant sont des variantes réservées au CV en cours (badge « CV : <nom> » dans la barre de variantes). Une variante n'est modifiée sur place que si elle est dédiée à ce CV et utilisée par aucun autre ; sinon une nouvelle variante est ajoutée et l'existante reste intacte. Supprimer un CV supprime ses variantes dédiées que plus aucun autre CV n'utilise.
+
+**Faits ajoutés au dossier.** Si tu donnes un fait dans la discussion (un chiffre, un projet…) et que l'assistant l'utilise dans un texte, la proposition est **groupée** avec une partie « Dossier · <section> » : le fait est consigné dans le dossier de l'expérience (non imprimé). Tu peux modifier ce texte dans la carte avant d'appliquer.
+
+**Propositions périmées.** Si tu modifies les données après qu'une proposition a été faite (texte, sélection, ordre), la carte affiche « Les données ont changé depuis cette proposition » et **Appliquer** est désactivé : demande-lui de la refaire.
+
+**Nouvelle discussion** (icône en haut du panneau) archive la discussion actuelle et en commence une vide ; les propositions déjà appliquées restent en place. Il y a une discussion active par CV, conservée dans le navigateur ; elle n'est **pas** incluse dans l'export.
+
+**Coût.** Chaque message déclenche plusieurs appels au modèle choisi dans **Réglages** (lecture du CV, calcul de score, propositions : jusqu'à 8 appels d'outils par message), facturés sur ta clé API.
 
 ## 7. Imprimer en PDF
 
