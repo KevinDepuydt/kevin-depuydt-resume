@@ -82,7 +82,7 @@ describe('AtsPanel', () => {
         <AtsPanel cv={cv} library={library} offer={o} overflowsOnePage={false} onChange={onChange} />
       </MemoryRouter>,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Activer « API » de Dev — Acme' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Activer « API » de Dev - Acme' }));
     expect(onChange).toHaveBeenCalledTimes(1);
     const next = (onChange.mock.calls[0][0] as (c: Cv) => Cv)(cv);
     expect(next.sections[0].items[0]).toEqual({ entryId: 'exp1', variantId: 'v2' });
@@ -97,7 +97,7 @@ describe('AtsPanel', () => {
         <AtsPanel cv={withoutExp} library={library} offer={o} overflowsOnePage={false} onChange={onChange} />
       </MemoryRouter>,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Ajouter Dev — Acme (« API »)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter Dev - Acme (« API »)' }));
     const next = (onChange.mock.calls[0][0] as (c: Cv) => Cv)(withoutExp);
     expect(next.sections.find((s) => s.kind === 'experience')?.items).toEqual([{ entryId: 'exp1', variantId: 'v2' }]);
   });

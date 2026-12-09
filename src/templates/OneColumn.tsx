@@ -20,7 +20,7 @@ function Experience({ item: resolved }: { item: ResolvedItem }) {
   const details = listField(item, 'details');
   return (
     <article>
-      <p><strong>{textField(item, 'title')} — {item.facts.company}</strong></p>
+      <p><strong>{textField(item, 'title')} - {item.facts.company}</strong></p>
       <Subtle>{[textField(item, 'date'), textField(item, 'type'), textField(item, 'location')].join(' | ')}</Subtle>
       <Subtle>{textField(item, 'technologies')}</Subtle>
       {description ? (
@@ -56,7 +56,7 @@ function SectionBody({ section }: { section: ResolvedSection }) {
       return (
         <ul>
           {section.items.map((item, index) => (
-            <li key={index}>{item.facts.name} — {textField(item, 'job')} — {item.facts.contact}</li>
+            <li key={index}>{item.facts.name} - {textField(item, 'job')} - {item.facts.contact}</li>
           ))}
         </ul>
       );

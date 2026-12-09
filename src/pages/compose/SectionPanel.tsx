@@ -32,7 +32,7 @@ export function entryLabel(entry: Entry, variantId: string | undefined, lang: La
   };
   switch (entry.kind) {
     case 'experience':
-      return [text('title'), entry.facts.company].filter(Boolean).join(' — ');
+      return [text('title'), entry.facts.company].filter(Boolean).join(' - ');
     case 'education':
       return text('diploma');
     case 'reference':

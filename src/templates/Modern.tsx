@@ -44,7 +44,7 @@ function Experience({ item: resolved, lang }: { item: ResolvedItem; lang: Lang }
   return (
     <Item>
       <ItemHeader>
-        <h3>{joinFilled([textField(item, 'title'), item.facts.company ?? ''], ' — ')}</h3>
+        <h3>{joinFilled([textField(item, 'title'), item.facts.company ?? ''], ' - ')}</h3>
         <Dates>{joinFilled([textField(item, 'type'), textField(item, 'location'), textField(item, 'date')])}</Dates>
       </ItemHeader>
       {technologies && <Meta><strong>{lang === 'fr' ? 'Technologies :' : 'Technologies:'}</strong> {technologies}</Meta>}
@@ -94,7 +94,7 @@ function SectionBody({ section, lang }: { section: ResolvedSection; lang: Lang }
         <SkillList>
           {section.items.map((item, index) => (
             <li key={index}>
-              <strong>{item.facts.name}</strong> — {joinFilled([textField(item, 'job'), item.facts.contact ?? ''], ' — ')}
+              <strong>{item.facts.name}</strong> - {joinFilled([textField(item, 'job'), item.facts.contact ?? ''], ' - ')}
             </li>
           ))}
         </SkillList>
