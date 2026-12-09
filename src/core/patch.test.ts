@@ -26,7 +26,7 @@ const baseCv: Cv = {
   name: 'CV',
   lang: 'fr',
   theme: 'default',
-  template: 'one-column',
+  template: 'modern',
   showPhoto: false,
   headlineVariantId: 'h1',
   sections: [{ kind: 'experience', items: [{ entryId: 'exp1', variantId: 'v1' }] }],

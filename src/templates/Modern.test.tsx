@@ -70,7 +70,7 @@ describe('Modern', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
-  it('is read by the ATS in cv order like the one-column template', () => {
+  it('is read by the ATS in cv order', () => {
     const kinds = cvToSections(buildCv()).map((s) => s.kind ?? s.zone);
     expect(kinds).toEqual(['headline', 'experience', 'skill', 'softSkill', 'softSkill']);
   });

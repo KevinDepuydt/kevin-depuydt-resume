@@ -54,13 +54,13 @@ describe('cvToSections', () => {
     ]);
   });
 
-  it('keeps CV section order for one-column', () => {
-    const sections = cvToSections(cv('one-column', kinds));
+  it('keeps CV section order for modern', () => {
+    const sections = cvToSections(cv('modern', kinds));
     expect(sections.slice(1).map((s) => s.kind)).toEqual(kinds);
   });
 
   it('maps zones, entry ids and joins array values and facts', () => {
-    const resolved = cv('one-column', ['experience', 'language', 'hobby']);
+    const resolved = cv('modern', ['experience', 'language', 'hobby']);
     resolved.sections[0].items[0].facts = { company: 'Acme' };
     const sections = cvToSections(resolved);
     expect(sections.slice(1).map((s) => s.zone)).toEqual(['experience', 'skills', 'other']);

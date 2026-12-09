@@ -38,7 +38,7 @@ const cv: Cv = {
   name: 'cv',
   lang: 'fr',
   theme: 'default',
-  template: 'one-column',
+  template: 'modern',
   showPhoto: false,
   headlineVariantId: 'h',
   sections: [

@@ -14,7 +14,7 @@ import { newId } from 'core/ids';
 import { useCvs, useLibrary, useOffers } from 'db/hooks';
 import { deleteCv, duplicateCv, saveCv } from 'db/repository';
 
-const TEMPLATE_LABELS = { 'two-columns': 'Deux colonnes', 'one-column': 'Une colonne', modern: 'Moderne (ATS)' } as const;
+const TEMPLATE_LABELS = { 'two-columns': 'Deux colonnes', modern: 'Moderne (ATS)' } as const;
 
 /** Lists every CV as a card with its metadata and actions. */
 export default function CvListPage() {
@@ -40,7 +40,7 @@ export default function CvListPage() {
       name: 'Nouveau CV',
       lang: 'fr',
       theme: 'default',
-      template: 'one-column',
+      template: 'modern',
       showPhoto: true,
       headlineVariantId: library?.profile.headlines[0]?.id ?? '',
       sections: [],

@@ -133,7 +133,7 @@ describe('CvDocument', () => {
     expect(URL.createObjectURL).not.toHaveBeenCalled();
   });
 
-  it.each(['two-columns', 'one-column'] as const)('marks its root for style isolation (%s)', (template) => {
+  it.each(['two-columns', 'modern'] as const)('marks its root for style isolation (%s)', (template) => {
     const { container } = render(<CvDocument cv={buildCv({ template })} />);
     expect(container.firstElementChild).toHaveAttribute('data-cv-root');
   });

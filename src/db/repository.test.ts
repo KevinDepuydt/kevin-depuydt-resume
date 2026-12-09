@@ -209,7 +209,7 @@ describe('repository', () => {
       name: 'c',
       lang: 'fr',
       theme: 'default',
-      template: 'one-column',
+      template: 'modern',
       showPhoto: false,
       headlineVariantId: '',
       sections: [{ kind: 'skill', items: [{ entryId: 'e', variantId: 'v2' }] }],

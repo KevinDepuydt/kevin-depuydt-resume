@@ -5,12 +5,11 @@ import type { ResolvedCv } from 'core/resolve';
 import { CvPrintStyles } from 'styling/cv-print-styles';
 import { themes } from 'styling/theme';
 import Modern from 'templates/Modern';
-import OneColumn from 'templates/OneColumn';
 import TwoColumns from 'templates/TwoColumns';
 import usePageOverflow from 'templates/usePageOverflow';
 import type { SectionTitles } from 'templates/sectionTitles';
 
-const TEMPLATES = { 'two-columns': TwoColumns, 'one-column': OneColumn, modern: Modern } as const;
+const TEMPLATES = { 'two-columns': TwoColumns, modern: Modern } as const;
 
 interface CvDocumentProps {
   cv: ResolvedCv;

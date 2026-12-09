@@ -13,7 +13,7 @@ const criterion = (label: string): AtsCriterion => ({
 const cv = (sections: { kind: EntryKind; text: Record<string, string | string[]> }[], introduction = ''): ResolvedCv => ({
   lang: 'fr',
   theme: 'default',
-  template: 'one-column',
+  template: 'modern',
   showPhoto: false,
   name: 'N',
   contact: { email: '', phone: '', linkedin: '', github: '' },

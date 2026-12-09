@@ -116,7 +116,7 @@ La page de composition a trois zones :
 | Nom | Nom du CV dans la liste. |
 | Langue | FR ou EN : la langue dans laquelle les variantes sont imprimées. |
 | Thème | Couleurs du CV. |
-| Gabarit | **Deux colonnes** (barre latérale sombre, photo) ou **Une colonne** (sobre, recommandé pour les ATS). |
+| Gabarit | **Deux colonnes** (barre latérale sombre, photo) ou **Moderne (ATS)** (une colonne soignée, recommandé pour les ATS). |
 | Photo | Afficher ou non la photo. |
 | Accroche | La variante d'accroche du profil à utiliser. |
 | Offre liée | L'offre contre laquelle le CV est scoré. |

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Cv, Entry, JobOffer, Library, Profile } from 'core/model';
+import type { Cv, Entry, JobOffer, Library, Profile, TemplateId } from 'core/model';
 
 export const SCHEMA_VERSION = 1;
 
@@ -21,7 +21,12 @@ export class ExchangeError extends Error {
 
 const lang = z.enum(['fr', 'en']);
 const themeId = z.enum(['default', 'axiome']);
-const templateId = z.enum(['two-columns', 'one-column', 'modern']);
+/** Template ids that no longer exist, mapped to their replacement (old exports, patches and databases). */
+export const LEGACY_TEMPLATES: Record<string, TemplateId> = { 'one-column': 'modern' };
+
+const templateId = z
+  .enum(['two-columns', 'modern', ...(Object.keys(LEGACY_TEMPLATES) as [string, ...string[]])])
+  .transform((id): TemplateId => LEGACY_TEMPLATES[id] ?? (id as TemplateId));
 const entryKind = z.enum(['experience', 'skill', 'softSkill', 'education', 'language', 'hobby', 'reference']);
 
 const textFields = z.record(z.string(), z.union([z.string(), z.array(z.string())]));

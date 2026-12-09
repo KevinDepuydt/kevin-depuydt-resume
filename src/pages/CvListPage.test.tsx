@@ -123,7 +123,7 @@ describe('CvListPage', () => {
       name: 'Nouveau CV',
       lang: 'fr',
       theme: 'default',
-      template: 'one-column',
+      template: 'modern',
       showPhoto: true,
       headlineVariantId: 'h1',
       sections: [],

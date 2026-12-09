@@ -7,7 +7,7 @@ import { A4_PAGE_HEIGHT_PX } from 'templates/usePageOverflow';
 const cv = (title: string): ResolvedCv => ({
   lang: 'fr',
   theme: 'default',
-  template: 'one-column',
+  template: 'modern',
   showPhoto: false,
   name: 'N',
   contact: { email: '', phone: '', linkedin: '', github: '' },

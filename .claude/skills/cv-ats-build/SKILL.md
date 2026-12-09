@@ -47,7 +47,7 @@ Pour chaque critère (requis d'abord) : quelles expériences le **prouvent** (do
 
 ### 3. Composer le CV
 
-- `template: "modern"` (« Moderne (ATS) » : une colonne, même lecture ATS que `one-column`, plus soignée), `theme: "default"`, `showPhoto: false`.
+- `template: "modern"` (« Moderne (ATS) », une colonne), `theme: "default"`, `showPhoto: false`.
 - `lang` = `offer.lang` ; si absente, la langue du CV de départ.
 - Sections, dans cet ordre : `experience`, `skill`, `softSkill` (si utile), `education`, `language`. Expériences de la plus récente à la plus ancienne.
 - Budget : ≤ ~550 mots imprimés (`words` dans `score`). Une expérience ancienne et sans lien avec l'offre peut être retirée si le budget l'exige.
@@ -177,7 +177,7 @@ Exemple complet (offre « Développeur React Senior (H/F) - CDI - Bordeaux », d
       "name": "ATS · Développeur React Senior · 2026-12-06",
       "lang": "fr",
       "theme": "default",
-      "template": "one-column",
+      "template": "modern",
       "showPhoto": false,
       "headlineVariantId": "ats-715b509b-6145-4210-a9b0-c51cd5b65c0a",
       "sections": [

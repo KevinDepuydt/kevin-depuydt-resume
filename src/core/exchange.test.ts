@@ -96,6 +96,19 @@ describe('exchange', () => {
     await expect(parse(JSON.stringify(file))).rejects.toThrow('cvs.0.lang');
   });
 
+  it('maps the removed one-column template to modern', async () => {
+    const file = JSON.parse(await serialize(makeData()));
+    file.cvs[0].template = 'one-column';
+    const data = await parse(JSON.stringify(file));
+    expect(data.cvs[0].template).toBe('modern');
+  });
+
+  it('rejects an unknown template', async () => {
+    const file = JSON.parse(await serialize(makeData()));
+    file.cvs[0].template = 'three-columns';
+    await expect(parse(JSON.stringify(file))).rejects.toThrow('cvs.0.template');
+  });
+
   it('accepts src/data/seed.json', async () => {
     const y = await parse(JSON.stringify(seed));
     expect(y.cvs.length).toBeGreaterThan(0);
