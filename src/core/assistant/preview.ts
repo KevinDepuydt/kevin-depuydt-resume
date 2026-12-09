@@ -138,7 +138,8 @@ function partTarget(part: ProposalPart, cv: Cv | undefined, after: AssistantStat
       const entry = after.library.entries.find((e) => e.id === part.entryId);
       if (!entry) return part.entryId;
       // An entry not yet in the CV has no selected variant before: fall back to the one the proposal adds.
-      const variant = selectedVariant(cv, entry) ?? selectedVariant(after.cvs.find((c) => c.id === cv?.id), entry);
+      const variant =
+        selectedVariant(cv, entry) ?? selectedVariant(after.cvs.find((c) => c.id === cv?.id), entry) ?? entry.variants.at(-1);
       const label = entryLabel(entry, variant, cv?.lang ?? 'fr');
       const company = entry.kind === 'experience' ? entry.facts.company : undefined;
       return `${KIND_LABEL[entry.kind]} · ${label}${company ? ` — ${company}` : ''}`;
@@ -172,6 +173,13 @@ function partDiffs(part: ProposalPart, before: AssistantState, after: AssistantS
       return b === a ? [] : [{ label: 'Disposition', lang: 'fr', before: b, after: a }];
     }
   }
+}
+
+/** Label of what a proposal targets (first text part), from the current state only; never throws. */
+export function proposalTarget(proposal: Proposal, state: AssistantState): string {
+  const parts = partsOf(proposal.body);
+  const first = parts.find((p) => p.type !== 'layout') ?? parts[0];
+  return first ? partTarget(first, state.cvs.find((c) => c.id === proposal.cvId), state) : '';
 }
 
 /** Field-by-field before/after text, ATS score and printed word count of a proposal; pure. */

@@ -9,6 +9,10 @@ import ProposalCard from 'pages/assistant/ProposalCard';
 import * as repository from 'db/repository';
 
 vi.mock('db/repository');
+vi.mock('core/assistant/preview', async (orig) => {
+  const actual = await orig<typeof import('core/assistant/preview')>();
+  return { ...actual, previewProposal: vi.fn(actual.previewProposal) };
+});
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
 const loc = <T extends TextFields>(fr: T, en: T) => ({ fr, en });
@@ -158,6 +162,27 @@ describe('ProposalCard', () => {
     vi.mocked(repository.applyProposalMessage).mockRejectedValue(new Error('boom'));
     setup();
     await userEvent.click(screen.getByRole('button', { name: 'Appliquer' }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('boom'));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Échec de l'application : boom"));
+  });
+
+  it('keeps target, rationale and badge of an applied card whose preview would throw, without computing it', () => {
+    vi.mocked(previewProposal).mockClear();
+    const body: Proposal['body'] = { type: 'entryVariant', entryId: 'exp-0', content: loc({ title: 'x' }, { title: 'x' }) };
+    const gone: AssistantState = { ...state, library: { ...library, entries: library.entries.map((e) => ({ ...e, variants: [] })) } };
+    setup(message(body, { status: 'applied' }), { ...gone, cvs: [{ ...cv, sections: [] }] });
+    expect(screen.getByText(/^Expérience/)).toBeInTheDocument();
+    expect(screen.getByText('Ajoute Kafka à l’accroche')).toBeInTheDocument();
+    expect(screen.getByText('Appliquée')).toBeInTheDocument();
+    expect(previewProposal).not.toHaveBeenCalled();
+  });
+
+  it('passes the edited proposal to onRephrase', async () => {
+    const body: Proposal['body'] = { type: 'dossier', entryId: 'exp-0', section: 'Projets', text: 'Q' };
+    const onRephrase = setup(message(body));
+    const box = screen.getByRole('textbox', { name: /Dossier/ });
+    await userEvent.clear(box);
+    await userEvent.type(box, 'Édité');
+    await userEvent.click(screen.getByRole('button', { name: 'Reformuler' }));
+    expect(onRephrase.mock.calls[0][0].body).toMatchObject({ type: 'dossier', text: 'Édité' });
   });
 });

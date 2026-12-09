@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import type { JobOffer, Lang } from 'core/model';
 import type { ChatMessage, ProposalStatus } from 'core/assistant/conversation';
-import { previewProposal, type FieldDiff, type ProposalPreview } from 'core/assistant/preview';
+import { previewProposal, proposalTarget, type FieldDiff, type ProposalPreview } from 'core/assistant/preview';
 import { staleKeys, type AssistantState, type Proposal, type ProposalPart } from 'core/assistant/proposal';
 import { applyProposalMessage, revertProposalMessage, setProposalStatus, updateProposalDossierText } from 'db/repository';
 import { Badge } from '@/components/ui/badge';
@@ -110,22 +110,24 @@ export default function ProposalCard({ message, cvId, state, offer, vars, onReph
 
   const edited = useMemo(() => withDossierEdits(proposal, edits), [proposal, edits]);
   const preview = useMemo<ProposalPreview | null>(() => {
+    if (!pending) return null;
     try {
       return previewProposal(edited, state, offer, vars, new Date());
     } catch {
       return null;
     }
-  }, [edited, state, offer, vars]);
+  }, [pending, edited, state, offer, vars]);
   const stale = pending && staleKeys(proposal, state).length > 0;
   const cvLang = state.cvs.find((c) => c.id === cvId)?.lang ?? 'fr';
   const dossierParts = partsOf(proposal.body).flatMap((part, index) => (part.type === 'dossier' ? [{ part, index }] : []));
 
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, failure: string) => {
     setBusy(true);
     try {
       await action();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : String(error));
+      const text = error instanceof Error ? error.message : String(error);
+      toast.error(text === STALE_MESSAGE ? text : `${failure} : ${text}`);
     } finally {
       setBusy(false);
     }
@@ -137,20 +139,20 @@ export default function ProposalCard({ message, cvId, state, offer, vars, onReph
         await updateProposalDossierText(cvId, message.id, Number(index), text);
       }
       await applyProposalMessage(cvId, message.id);
-    });
+    }, "Échec de l'application");
 
   return (
     <Card className="gap-3 py-4">
       <CardHeader className="px-4">
         <div className="flex items-start justify-between gap-2">
-          <CardTitle className="text-sm">{preview ? preview.target : 'Proposition'}</CardTitle>
+          <CardTitle className="text-sm">{pending ? (preview ? preview.target : 'Proposition') : proposalTarget(proposal, state) || 'Proposition'}</CardTitle>
           {!pending && <Badge variant="outline">{STATUS_LABEL[status]}</Badge>}
         </div>
       </CardHeader>
       <CardContent className="space-y-3 px-4">
+        {proposal.rationale && (!pending || preview) && <p className="text-sm text-muted-foreground">{proposal.rationale}</p>}
         {preview ? (
           <>
-            {proposal.rationale && <p className="text-sm text-muted-foreground">{proposal.rationale}</p>}
             <Diffs diffs={preview.diffs} cvLang={cvLang} />
             {pending &&
               dossierParts.map(({ part, index }) => (
@@ -181,16 +183,16 @@ export default function ProposalCard({ message, cvId, state, offer, vars, onReph
                   Appliquer
                 </Button>
               )}
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => setProposalStatus(cvId, message.id, 'ignored'))}>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => setProposalStatus(cvId, message.id, 'ignored'), "Échec de l'opération")}>
                 Ignorer
               </Button>
-              <Button size="sm" variant="outline" disabled={busy} onClick={() => onRephrase(proposal)}>
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => onRephrase(edited)}>
                 Reformuler
               </Button>
             </>
           )}
           {status === 'applied' && (message.replaced?.length ?? 0) > 0 && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => revertProposalMessage(cvId, message.id))}>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => run(() => revertProposalMessage(cvId, message.id), 'Échec du rétablissement')}>
               Rétablir le texte précédent
             </Button>
           )}
