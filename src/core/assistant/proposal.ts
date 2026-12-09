@@ -1,4 +1,4 @@
-import type { Cv, CvSection, Entry, EntryKind, Library, Localized, TextFields, Variant } from 'core/model';
+import type { Cv, CvSection, Entry, EntryKind, Lang, Library, Localized, TextFields, Variant } from 'core/model';
 import { hashString, variantHash } from 'core/patch';
 import { appendToDossier } from 'core/assistant/dossier';
 import { normalize } from 'core/ats/text';
@@ -167,14 +167,26 @@ export function staleKeys(proposal: Proposal, state: AssistantState): string[] {
 const isEmptyValue = (value: string | string[]) =>
   Array.isArray(value) ? value.every((v) => v.trim() === '') : value.trim() === '';
 
-function checkContent(content: Localized<TextFields>, label: string): string[] {
+export type ContentIssue =
+  | { type: 'fieldsDiffer'; fr: string[]; en: string[] }
+  | { type: 'empty'; langs: Lang[] };
+
+/** Why a bilingual text is unusable (FR and EN fields differ, or every field of a language is empty), or null. */
+export function contentIssue(content: Localized<TextFields>): ContentIssue | null {
   const frKeys = Object.keys(content.fr ?? {}).sort();
   const enKeys = Object.keys(content.en ?? {}).sort();
-  if (frKeys.join('\n') !== enKeys.join('\n')) {
-    return [`${label} : les champs FR (${frKeys.join(', ')}) et EN (${enKeys.join(', ')}) diffèrent`];
+  if (frKeys.join('\n') !== enKeys.join('\n')) return { type: 'fieldsDiffer', fr: frKeys, en: enKeys };
+  const empty = (['fr', 'en'] as const).filter((lang) => Object.values(content[lang] ?? {}).every(isEmptyValue));
+  return empty.length ? { type: 'empty', langs: empty } : null;
+}
+
+function checkContent(content: Localized<TextFields>, label: string): string[] {
+  const issue = contentIssue(content);
+  if (!issue) return [];
+  if (issue.type === 'fieldsDiffer') {
+    return [`${label} : les champs FR (${issue.fr.join(', ')}) et EN (${issue.en.join(', ')}) diffèrent`];
   }
-  const empty = (['fr', 'en'] as const).filter((lang) => Object.values(content[lang]).every(isEmptyValue));
-  return empty.length ? [`${label} : texte vide (${empty.map((l) => l.toUpperCase()).join(', ')})`] : [];
+  return [`${label} : texte vide (${issue.langs.map((l) => l.toUpperCase()).join(', ')})`];
 }
 
 function checkNewEntry(part: NewEntryPart, library: Library, seen: Set<string>): string[] {

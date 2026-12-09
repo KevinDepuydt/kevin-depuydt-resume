@@ -244,7 +244,8 @@ describe('runGeneration', () => {
 
   it('invalid submit (unknown entry) → is_error, the model fixes it, final patch valid', async () => {
     const bad = draft({
-      entryVariants: [{ entryId: 'exp-unknown', variant: { content: { fr: { title: 'x' }, en: { title: 'x' } } } }],
+      entryVariants: [{ entryId: 'exp-unknown', variant: { id: 'new-x', content: { fr: { title: 'x' }, en: { title: 'x' } } } }],
+      cv: { ...draft().cv, sections: [{ kind: 'experience', items: [{ entryId: 'exp-unknown', variantId: 'new-x' }] }] },
     });
     const { client, calls } = fakeClient([() => toolUse('submit_patch', bad), () => toolUse('submit_patch', draft())]);
     const patch = await runGeneration({ ...base, client });
@@ -319,6 +320,66 @@ describe('runGeneration', () => {
     const { client } = fakeClient([() => endTurn()]);
     const error = await errorOf(runGeneration({ ...base, client }));
     expect(error).toMatchObject({ kind: 'invalidResponse', message: 'Génération interrompue : aucun patch valide soumis' });
+  });
+
+  it('offer without lang → the CV is in French whatever the draft says', async () => {
+    const { lang: _lang, ...offerNoLang } = offer;
+    const { client } = fakeClient([() => toolUse('submit_patch', draft({ cv: { ...draft().cv, lang: 'en' } }))]);
+    const patch = await runGeneration({ ...base, offer: offerNoLang, offers: [offerNoLang], client });
+    expect(patch.cvs[0].lang).toBe('fr');
+  });
+
+  it('drops the new variants the CV does not reference', async () => {
+    const extraHeadline = { id: 'new-h2', content: draft().headlineVariants[0].content };
+    const extraVariant = { entryId: 'exp-0', variant: { id: 'new-2', content: draft().entryVariants[0].variant.content } };
+    const noId = { entryId: 'skill-0', variant: { content: { fr: { label: 'React' }, en: { label: 'React' } } } };
+    const { client } = fakeClient([
+      () =>
+        toolUse(
+          'submit_patch',
+          draft({
+            headlineVariants: [...draft().headlineVariants, extraHeadline],
+            entryVariants: [...draft().entryVariants, extraVariant, noId],
+          }),
+        ),
+    ]);
+    const patch = await runGeneration({ ...base, client });
+    const [cv] = patch.cvs;
+    expect(patch.headlineVariants.map((v) => v.id)).toEqual([cv.headlineVariantId]);
+    expect(patch.entryVariants.map((e) => `${e.entryId}/${e.variant.id}`)).toEqual([`exp-0/${cv.sections[0].items[0].variantId}`]);
+    expect(validatePatch(patch, { library, cvs: [existingCv], offers: [offer] }).errors).toEqual([]);
+  });
+
+  it('a temporary id used twice on the same entry → error returned to the model', async () => {
+    const twice = draft({ entryVariants: [draft().entryVariants[0], draft().entryVariants[0]] });
+    const { client, calls } = fakeClient([
+      () => toolUse('score_patch', twice),
+      () => toolUse('submit_patch', twice),
+      () => toolUse('submit_patch', draft()),
+    ]);
+    await runGeneration({ ...base, client });
+    expect(JSON.parse(resultsOf(calls, 1)[0].content)).toMatchObject({
+      errors: ['Identifiant temporaire en double : new-1 (entrée exp-0)'],
+      score: null,
+    });
+    const [submitted] = resultsOf(calls, 2);
+    expect(submitted.is_error).toBe(true);
+    expect(submitted.content).toContain('Identifiant temporaire en double : new-1 (entrée exp-0)');
+  });
+
+  it('a created variant without FR and EN text, or with different FR/EN fields → refused per variant', async () => {
+    const [headline] = draft().headlineVariants;
+    const [{ variant }] = draft().entryVariants;
+    const bad = draft({
+      headlineVariants: [{ ...headline, content: { fr: headline.content.fr, en: { title: '', introduction: '' } } }],
+      entryVariants: [{ entryId: 'exp-0', variant: { ...variant, content: { fr: variant.content.fr, en: { title: 'React Developer' } } } }],
+    });
+    const { client, calls } = fakeClient([() => toolUse('submit_patch', bad), () => toolUse('submit_patch', draft())]);
+    await runGeneration({ ...base, client });
+    const [result] = resultsOf(calls, 1);
+    expect(result.is_error).toBe(true);
+    expect(result.content).toContain('Variante new-h (accroche) : texte FR et EN requis');
+    expect(result.content).toContain('Variante new-1 (exp-0) : texte FR et EN requis');
   });
 
   it('draft input that does not match the schema → is_error', async () => {

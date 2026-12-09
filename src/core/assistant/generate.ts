@@ -8,6 +8,7 @@ import { scoreCv } from 'core/ats/score';
 import { countPrintedWords } from 'core/ats/text';
 import { cleanOfferTitle } from 'core/ats/title';
 import { cvVars } from 'core/assistant/context';
+import { contentIssue } from 'core/assistant/proposal';
 
 export type GenerationProgress =
   | { step: 'reading' }
@@ -219,11 +220,16 @@ function buildSystem(input: GenerationInput): Anthropic.Beta.BetaTextBlockParam[
 
 // --- draft → patch ---
 
-/** Builds a full patch from a draft: final `ats-` ids, cvId and names on the new variants, hashes of the reused ones. */
-function buildPatch(draft: Draft, input: GenerationInput): CvPatch {
+/**
+ * Builds a full patch from a draft: final `ats-` ids, cvId and names on the new variants, hashes of the reused ones.
+ * New variants the CV does not reference are dropped. `errors` lists the draft problems validatePatch cannot see
+ * (temporary id used twice, created variant without FR and EN text).
+ */
+function buildPatch(draft: Draft, input: GenerationInput): { patch: CvPatch; errors: string[] } {
   const { library, offer, now } = input;
   const cvId = ID_PREFIX + newId();
   const name = `ATS · ${cleanOfferTitle(offer.title)} · ${now.toISOString().slice(0, 10)}`;
+  const errors: string[] = [];
 
   const existingHeadlines = new Map(library.profile.headlines.map((v) => [v.id, v]));
   const entriesById = new Map(library.entries.map((e) => [e.id, e]));
@@ -234,21 +240,30 @@ function buildPatch(draft: Draft, input: GenerationInput): CvPatch {
   const headlineIds = new Map<string, string>();
   const entryKey = (entryId: string, id: string) => `${entryId}\u0000${id}`;
   const entryIds = new Map<string, string>();
+  const duplicate = (id: string, owner: string) => errors.push(`Identifiant temporaire en double : ${id} (${owner})`);
 
   const finalVariant = (v: DraftVariant, id: string): Variant => ({ id, name, cvId, content: v.content });
 
   const headlineVariants = draft.headlineVariants.map((v) => {
-    if (v.id !== undefined && existingHeadlines.has(v.id)) return finalVariant(v, v.id);
+    if (v.id !== undefined && existingHeadlines.has(v.id)) return { draft: v, variant: finalVariant(v, v.id) };
     const id = ID_PREFIX + newId();
-    if (v.id !== undefined && !headlineIds.has(v.id)) headlineIds.set(v.id, id);
-    return finalVariant(v, id);
+    if (v.id !== undefined) {
+      if (headlineIds.has(v.id)) duplicate(v.id, 'accroche');
+      else headlineIds.set(v.id, id);
+    }
+    return { draft: v, variant: finalVariant(v, id) };
   });
 
   const entryVariants = draft.entryVariants.map(({ entryId, variant }) => {
-    if (variant.id !== undefined && existingVariant(entryId, variant.id)) return { entryId, variant: finalVariant(variant, variant.id) };
+    if (variant.id !== undefined && existingVariant(entryId, variant.id)) {
+      return { draft: variant, entryId, variant: finalVariant(variant, variant.id) };
+    }
     const id = ID_PREFIX + newId();
-    if (variant.id !== undefined && !entryIds.has(entryKey(entryId, variant.id))) entryIds.set(entryKey(entryId, variant.id), id);
-    return { entryId, variant: finalVariant(variant, id) };
+    if (variant.id !== undefined) {
+      if (entryIds.has(entryKey(entryId, variant.id))) duplicate(variant.id, `entrée ${entryId}`);
+      else entryIds.set(entryKey(entryId, variant.id), id);
+    }
+    return { draft: variant, entryId, variant: finalVariant(variant, id) };
   });
 
   const headlineVariantId = headlineIds.get(draft.cv.headlineVariantId) ?? draft.cv.headlineVariantId;
@@ -259,6 +274,17 @@ function buildPatch(draft: Draft, input: GenerationInput): CvPatch {
       variantId: entryIds.get(entryKey(entryId, variantId)) ?? variantId,
     })),
   }));
+
+  // Only the variants the CV uses go into the patch.
+  const usedItems = new Set(sections.flatMap((s) => s.items.map((i) => entryKey(i.entryId, i.variantId))));
+  const keptHeadlines = headlineVariants.filter(({ variant }) => variant.id === headlineVariantId);
+  const keptEntryVariants = entryVariants.filter(({ entryId, variant }) => usedItems.has(entryKey(entryId, variant.id)));
+
+  const checkText = (v: DraftVariant, owner: string) => {
+    if (contentIssue(v.content)) errors.push(`Variante ${v.id ?? '(sans id)'} (${owner}) : texte FR et EN requis`);
+  };
+  for (const { draft: v } of keptHeadlines) checkText(v, 'accroche');
+  for (const { draft: v, entryId } of keptEntryVariants) checkText(v, entryId);
 
   const variantHashes: Record<string, string> = {};
   const reusedHeadline = existingHeadlines.get(headlineVariantId);
@@ -273,7 +299,7 @@ function buildPatch(draft: Draft, input: GenerationInput): CvPatch {
   const cv: Cv = {
     id: cvId,
     name,
-    lang: offer.lang ?? draft.cv.lang,
+    lang: offer.lang ?? 'fr',
     theme: 'default',
     template: 'modern',
     showPhoto: false,
@@ -283,17 +309,18 @@ function buildPatch(draft: Draft, input: GenerationInput): CvPatch {
     updatedAt: now.toISOString(),
   };
 
-  return {
+  const patch: CvPatch = {
     kind: 'cv-factory-patch',
     schemaVersion: 1,
     createdAt: now.toISOString(),
     offerId: offer.id,
     note: draft.note,
     base: { exportedAt: now.toISOString(), variantHashes },
-    headlineVariants,
-    entryVariants,
+    headlineVariants: keptHeadlines.map(({ variant }) => variant),
+    entryVariants: keptEntryVariants.map(({ entryId, variant }) => ({ entryId, variant })),
     cvs: [cv],
   };
+  return { patch, errors };
 }
 
 // --- tools ---
@@ -312,14 +339,19 @@ interface GenerationContext {
 const zodMessage = (error: z.ZodError) => `Entrée invalide : ${z.prettifyError(error)}`;
 const state = (input: GenerationInput) => ({ library: input.library, cvs: input.cvs, offers: input.offers });
 
+/** The patch and every error that keeps it from being submitted (draft problems first, then validatePatch). */
+function buildAndValidate(draft: Draft, input: GenerationInput): { patch: CvPatch; errors: string[] } {
+  const { patch, errors } = buildPatch(draft, input);
+  return { patch, errors: [...errors, ...validatePatch(patch, state(input)).errors] };
+}
+
 function scorePatch(ctx: GenerationContext, raw: unknown): ToolOutcome {
   if (ctx.scoreRounds >= MAX_SCORE_ROUNDS) return { content: NO_MORE_ROUNDS, isError: true };
   ctx.scoreRounds++;
   const parsed = DraftSchema.safeParse(raw);
   if (!parsed.success) return { content: zodMessage(parsed.error), isError: true };
   const { input } = ctx;
-  const patch = buildPatch(parsed.data, input);
-  const { errors } = validatePatch(patch, state(input));
+  const { patch, errors } = buildAndValidate(parsed.data, input);
   if (errors.length > 0) {
     return { content: JSON.stringify({ errors, score: null, keywordScore: null, issues: [], results: [], words: null }) };
   }
@@ -344,8 +376,7 @@ function scorePatch(ctx: GenerationContext, raw: unknown): ToolOutcome {
 function submitPatch(ctx: GenerationContext, raw: unknown): ToolOutcome {
   const parsed = DraftSchema.safeParse(raw);
   if (!parsed.success) return { content: zodMessage(parsed.error), isError: true };
-  const patch = buildPatch(parsed.data, ctx.input);
-  const { errors } = validatePatch(patch, state(ctx.input));
+  const { patch, errors } = buildAndValidate(parsed.data, ctx.input);
   if (errors.length > 0) return { content: `Patch refusé :\n- ${errors.join('\n- ')}`, isError: true };
   return { content: 'Patch accepté.', patch };
 }
