@@ -7,10 +7,16 @@ import { fingerprintsFor, type Proposal } from 'core/assistant/proposal';
 import { runAssistantTurn } from 'core/assistant/engine';
 import { ExtractionError } from 'core/ats/extract';
 import { db } from 'db/db';
-import { appendMessages, getActiveConversation, saveCv, saveProfile, setSetting } from 'db/repository';
+import { toast } from 'sonner';
+import { appendMessages, getActiveConversation, saveCv, saveEntry, saveProfile, setSetting } from 'db/repository';
 import AssistantPanel from 'pages/assistant/AssistantPanel';
 
 vi.mock('core/assistant/engine');
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('db/repository', async (orig) => {
+  const actual = await orig<typeof import('db/repository')>();
+  return { ...actual, appendMessages: vi.fn(actual.appendMessages) };
+});
 
 const loc = <T extends TextFields>(fr: T, en: T) => ({ fr, en });
 
@@ -50,10 +56,10 @@ const proposal: Proposal = {
   fingerprints: fingerprintsFor(headlineBody, cv, { library, cvs: [cv] }),
 };
 
-function renderPanel() {
+function renderPanel(lib: Library = library) {
   return render(
     <MemoryRouter>
-      <AssistantPanel cv={cv} library={library} cvs={[cv]} offer={null} />
+      <AssistantPanel cv={cv} library={lib} cvs={[cv]} offer={null} />
     </MemoryRouter>,
   );
 }
@@ -101,6 +107,76 @@ describe('AssistantPanel', () => {
     userEvent.click(await screen.findByRole('button', { name: 'Reformuler' }));
     await waitFor(() => expect(runAssistantTurn).toHaveBeenCalled());
     expect(vi.mocked(runAssistantTurn).mock.calls[0][0].userText).toBe('Reformule la proposition p1 (Accroche).');
+  });
+
+  it('sends the edited dossier text with a rephrasing request', async () => {
+    await setSetting('anthropicApiKey', 'sk-test');
+    const withExp: Library = {
+      ...library,
+      entries: [
+        {
+          id: 'exp-0',
+          kind: 'experience',
+          facts: { company: 'Acme' },
+          dossier: '## Contexte\nA\n',
+          variants: [{ id: 'v0', name: 'v0', content: loc({ title: 'Dev', description: 'Travail' }, { title: 'Dev', description: 'Work' }) }],
+        },
+      ],
+    };
+    await saveEntry(withExp.entries[0]);
+    const body: Proposal['body'] = {
+      type: 'group',
+      parts: [
+        { type: 'entryVariant', entryId: 'exp-0', content: loc({ title: 'Dev', description: 'Kafka' }, { title: 'Dev', description: 'Kafka' }) },
+        { type: 'dossier', entryId: 'exp-0', section: 'Projets', text: 'Texte initial' },
+      ],
+    };
+    const grouped: Proposal = {
+      ...proposal,
+      id: 'p2',
+      usesChatFacts: true,
+      body,
+      fingerprints: fingerprintsFor(body, cv, { library: withExp, cvs: [cv] }),
+    };
+    await appendMessages('cv1', [{ id: 'm2', role: 'proposal', proposal: grouped, status: 'pending', createdAt: '2026-12-09T00:00:00.000Z' }]);
+    renderPanel(withExp);
+    const dossier = await screen.findByRole('textbox', { name: 'Dossier · Projets' });
+    userEvent.clear(dossier);
+    userEvent.type(dossier, 'Texte corrigé');
+    userEvent.click(screen.getByRole('button', { name: 'Reformuler' }));
+    await waitFor(() => expect(runAssistantTurn).toHaveBeenCalled());
+    expect(vi.mocked(runAssistantTurn).mock.calls[0][0].userText).toBe(
+      'Reformule la proposition p2 (Expérience · Dev — Acme).\nTexte du dossier modifié : Texte corrigé',
+    );
+  });
+
+  it('keeps the streamed text and proposals when the turn fails', async () => {
+    await setSetting('anthropicApiKey', 'sk-test');
+    vi.mocked(runAssistantTurn).mockImplementation(async (input) => {
+      input.onText('Je commence.');
+      input.onProposal(proposal);
+      throw new ExtractionError('network');
+    });
+    renderPanel();
+    userEvent.type(await screen.findByRole('textbox', { name: 'Message' }), 'Raccourcis l’accroche{enter}');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Réseau indisponible');
+    expect(screen.getByText('Accroche plus courte')).toBeInTheDocument();
+    expect(screen.getByText('Je commence.')).toBeInTheDocument();
+    const stored = (await getActiveConversation('cv1'))!.messages;
+    expect(stored.map((m) => m.role)).toEqual(['user', 'assistant', 'proposal', 'error']);
+    expect(stored[2]).toMatchObject({ status: 'pending', proposal: { id: 'p1' } });
+  });
+
+  it('shows a toast and restores the draft when the conversation cannot be stored', async () => {
+    await setSetting('anthropicApiKey', 'sk-test');
+    vi.mocked(appendMessages).mockRejectedValueOnce(new Error('QuotaExceededError'));
+    renderPanel();
+    userEvent.type(await screen.findByRole('textbox', { name: 'Message' }), 'Bonjour{enter}');
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Échec de l'enregistrement de la discussion"));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Bonjour'));
+    expect(runAssistantTurn).not.toHaveBeenCalled();
   });
 
   it('shows an error with a link to the settings without an API key and keeps the user message', async () => {

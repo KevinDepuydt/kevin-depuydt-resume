@@ -84,6 +84,20 @@ describe('ProposalCard', () => {
     expect(screen.getByRole('button', { name: 'Voir en anglais' })).toBeInTheDocument();
   });
 
+  it('labels the structure issues the proposal adds or removes in French', () => {
+    vi.mocked(previewProposal).mockReturnValue({
+      target: 'Accroche',
+      diffs: [],
+      score: { before: 60, after: 55, addedIssues: ['keywordStuffing'], removedIssues: ['titleMismatch'] },
+      wordsBefore: 10,
+      wordsAfter: 12,
+    });
+    setup();
+    expect(screen.getByText('+ Répétition de mots-clés')).toBeInTheDocument();
+    expect(screen.getByText("− Titre différent de l'offre")).toBeInTheDocument();
+    expect(screen.queryByText(/keywordStuffing/)).not.toBeInTheDocument();
+  });
+
   it('applies on click', async () => {
     setup();
     await userEvent.click(screen.getByRole('button', { name: 'Appliquer' }));

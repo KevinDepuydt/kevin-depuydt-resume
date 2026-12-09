@@ -5,6 +5,7 @@ import { REQUIRED_MISSING_CAP, scoreCv } from 'core/ats/score';
 import type { CriterionResult, StructureIssue, Suggestion } from 'core/ats/score';
 import type { Zone } from 'core/ats/text';
 import { getDeveloperActivityYears } from 'helpers/dates';
+import { ISSUE_LABELS } from 'pages/ats/issueLabels';
 import { setVariant, toggleItem } from 'pages/compose/compose';
 import { entryLabel } from 'pages/compose/SectionPanel';
 import { CheckCircle2, CircleDashed, Wand2, XCircle } from 'lucide-react';
@@ -30,16 +31,6 @@ const ZONE_LABELS: Record<Zone, string> = {
   experience: 'expériences',
   skills: 'compétences',
   other: 'autres',
-};
-
-const ISSUE_LABELS: Record<StructureIssue['code'], string> = {
-  twoColumns: 'Gabarit deux colonnes',
-  missingContact: 'Coordonnées incomplètes',
-  langMismatch: "Langue différente de l'offre",
-  titleMismatch: "Titre différent de l'offre",
-  overflow: 'Dépasse une page',
-  requiredMissing: 'Critère obligatoire absent',
-  keywordStuffing: 'Répétition de mots-clés',
 };
 
 const IMPORTANCE_LABELS = { required: 'obligatoire', preferred: 'souhaité' } as const;

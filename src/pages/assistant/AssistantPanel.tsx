@@ -6,7 +6,7 @@ import IconAction from 'components/page/IconAction';
 import type { Cv, JobOffer, Library } from 'core/model';
 import type { ChatMessage } from 'core/assistant/conversation';
 import { proposalTarget } from 'core/assistant/preview';
-import type { AssistantState, Proposal } from 'core/assistant/proposal';
+import type { AssistantState, Proposal, ProposalPart } from 'core/assistant/proposal';
 import { getDeveloperActivityYears } from 'helpers/dates';
 import ProposalCard from 'pages/assistant/ProposalCard';
 import useAssistant, { NO_API_KEY_MESSAGE } from 'pages/assistant/useAssistant';
@@ -20,6 +20,8 @@ interface AssistantPanelProps {
   cvs: Cv[];
   offer: JobOffer | null | undefined;
 }
+
+const partsOf = (body: Proposal['body']): ProposalPart[] => (body.type === 'group' ? body.parts : [body]);
 
 const NO_OFFER_MESSAGE = 'Aucune offre liée : je peux réécrire et ajouter des faits, mais pas adapter à une offre.';
 const SETTINGS_WORD = 'Réglages';
@@ -73,7 +75,9 @@ export default function AssistantPanel({ cv, library, cvs, offer }: AssistantPan
     if (busy || !draft.trim()) return;
     const text = draft;
     setDraft('');
-    void send(text);
+    void send(text).then((stored) => {
+      if (!stored) setDraft(text);
+    });
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -83,8 +87,17 @@ export default function AssistantPanel({ cv, library, cvs, offer }: AssistantPan
     }
   };
 
-  const rephrase = (proposal: Proposal) =>
-    void send(`Reformule la proposition ${proposal.id} (${proposalTarget(proposal, state)}).`);
+  const rephrase = (edited: Proposal) => {
+    const stored = messages.find((m) => m.role === 'proposal' && m.proposal.id === edited.id);
+    const storedParts = stored?.role === 'proposal' ? partsOf(stored.proposal.body) : [];
+    const editedDossiers = partsOf(edited.body).flatMap((part, index) => {
+      const before = storedParts[index];
+      return part.type === 'dossier' && before?.type === 'dossier' && before.text !== part.text
+        ? [`\nTexte du dossier modifié : ${part.text}`]
+        : [];
+    });
+    void send(`Reformule la proposition ${edited.id} (${proposalTarget(edited, state)}).${editedDossiers.join('')}`);
+  };
 
   const startOver = async () => {
     const ok = await confirm({

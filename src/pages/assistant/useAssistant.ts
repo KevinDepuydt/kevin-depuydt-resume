@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import type { Cv, JobOffer } from 'core/model';
 import type { ChatMessage } from 'core/assistant/conversation';
 import { runAssistantTurn } from 'core/assistant/engine';
-import type { AssistantState } from 'core/assistant/proposal';
+import type { AssistantState, Proposal } from 'core/assistant/proposal';
 import { DEFAULT_MODEL, ExtractionError, type ExtractionErrorKind } from 'core/ats/extract';
 import { newId } from 'core/ids';
 import { appendMessages, getActiveConversation, getSetting, startNewConversation } from 'db/repository';
@@ -11,6 +12,7 @@ import rules from '../../../.claude/skills/cv-ats-build/references/redaction.md?
 
 export const NO_API_KEY_MESSAGE = 'Clé API manquante : ajoutez-la dans les Réglages';
 export const LIMIT_MESSAGE = "J'ai atteint la limite de 8 actions pour ce message ; dis-moi si je continue.";
+const STORAGE_ERROR = "Échec de l'enregistrement de la discussion";
 
 const ERROR_MESSAGES: Record<ExtractionErrorKind, string> = {
   noApiKey: NO_API_KEY_MESSAGE,
@@ -33,7 +35,8 @@ export interface AssistantHandle {
   messages: ChatMessage[];
   streamingText: string;
   busy: boolean;
-  send(text: string): Promise<void>;
+  /** Runs one turn; resolves to false when the conversation could not be stored (a toast is shown). */
+  send(text: string): Promise<boolean>;
   newConversation(): Promise<void>;
 }
 
@@ -49,7 +52,7 @@ export default function useAssistant(cv: Cv, state: AssistantState, offer: JobOf
   const send = useCallback(
     async (text: string) => {
       const userText = text.trim();
-      if (!userText || busyRef.current) return;
+      if (!userText || busyRef.current) return false;
       busyRef.current = true;
       setBusy(true);
       setStreamingText('');
@@ -57,11 +60,17 @@ export default function useAssistant(cv: Cv, state: AssistantState, offer: JobOf
       const cvId = cv.id;
       let settled = 0;
       const stamp = () => new Date().toISOString();
+      const assistantText = (text: string): ChatMessage => ({ id: newId(), role: 'assistant', text, createdAt: stamp() });
+      const pendingProposals = (proposals: Proposal[]): ChatMessage[] =>
+        proposals.map((proposal) => ({ id: newId(), role: 'proposal', proposal, status: 'pending', createdAt: stamp() }));
       try {
         const history = (await getActiveConversation(cvId))?.messages ?? [];
         // Persisted before the API call, so the message survives an error.
         await appendMessages(cvId, [{ id: newId(), role: 'user', text: userText, createdAt: stamp() }]);
         let replies: ChatMessage[];
+        // What the turn produced so far, kept if it fails midway.
+        let partialText = '';
+        const partialProposals: Proposal[] = [];
         try {
           const [apiKey, model] = await Promise.all([
             getSetting<string>('anthropicApiKey'),
@@ -77,25 +86,31 @@ export default function useAssistant(cv: Cv, state: AssistantState, offer: JobOf
             history,
             userText,
             now: new Date(),
-            onText: (delta) => setStreamingText((current) => current + delta),
-            onProposal: () => undefined,
+            onText: (delta) => {
+              partialText += delta;
+              setStreamingText((current) => current + delta);
+            },
+            onProposal: (proposal) => partialProposals.push(proposal),
           });
           replies = [
-            ...(result.text.trim() ? [{ id: newId(), role: 'assistant' as const, text: result.text, createdAt: stamp() }] : []),
-            ...result.proposals.map((proposal) => ({
-              id: newId(),
-              role: 'proposal' as const,
-              proposal,
-              status: 'pending' as const,
-              createdAt: stamp(),
-            })),
-            ...(result.stoppedAtLimit ? [{ id: newId(), role: 'assistant' as const, text: LIMIT_MESSAGE, createdAt: stamp() }] : []),
+            ...(result.text.trim() ? [assistantText(result.text)] : []),
+            ...pendingProposals(result.proposals),
+            ...(result.stoppedAtLimit ? [assistantText(LIMIT_MESSAGE)] : []),
           ];
         } catch (error) {
-          replies = [{ id: newId(), role: 'error', text: errorText(error), createdAt: stamp() }];
+          replies = [
+            ...(partialText.trim() ? [assistantText(partialText)] : []),
+            ...pendingProposals(partialProposals),
+            { id: newId(), role: 'error', text: errorText(error), createdAt: stamp() },
+          ];
         }
         await appendMessages(cvId, replies);
         settled = history.length + 1 + replies.length;
+        return true;
+      } catch {
+        // IndexedDB failure (reading the history or storing messages).
+        toast.error(STORAGE_ERROR);
+        return false;
       } finally {
         setSettledLength(settled);
         busyRef.current = false;

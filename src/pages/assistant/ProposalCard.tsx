@@ -4,6 +4,7 @@ import type { JobOffer, Lang } from 'core/model';
 import type { ChatMessage, ProposalStatus } from 'core/assistant/conversation';
 import { previewProposal, proposalTarget, type FieldDiff, type ProposalPreview } from 'core/assistant/preview';
 import { staleKeys, type AssistantState, type Proposal, type ProposalPart } from 'core/assistant/proposal';
+import { ISSUE_LABELS } from 'pages/ats/issueLabels';
 import { applyProposalMessage, revertProposalMessage, setProposalStatus, updateProposalDossierText } from 'db/repository';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -88,10 +89,10 @@ function Metrics({ preview }: { preview: ProposalPreview }) {
           {(score.addedIssues.length > 0 || score.removedIssues.length > 0) && (
             <ul className="flex flex-wrap gap-1">
               {score.addedIssues.map((code) => (
-                <li key={`+${code}`}><Badge variant="destructive">{`+ ${code}`}</Badge></li>
+                <li key={`+${code}`}><Badge variant="destructive">{`+ ${ISSUE_LABELS[code]}`}</Badge></li>
               ))}
               {score.removedIssues.map((code) => (
-                <li key={`-${code}`}><Badge variant="secondary">{`− ${code}`}</Badge></li>
+                <li key={`-${code}`}><Badge variant="secondary">{`− ${ISSUE_LABELS[code]}`}</Badge></li>
               ))}
             </ul>
           )}

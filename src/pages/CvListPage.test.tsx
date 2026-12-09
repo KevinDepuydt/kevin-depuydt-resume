@@ -76,6 +76,9 @@ describe('CvListPage', () => {
     userEvent.click(within(rows[0]).getByRole('button', { name: 'Supprimer' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Supprimer « Récent » ?');
+    expect(dialog).toHaveTextContent(
+      "Cette action est définitive. Sa discussion avec l'assistant et les variantes créées pour lui (non utilisées ailleurs) seront aussi supprimées.",
+    );
     userEvent.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
     await vi.waitFor(async () => expect(await listCvs()).toHaveLength(1));
     await vi.waitFor(() => expect(screen.queryByText('Récent')).not.toBeInTheDocument());

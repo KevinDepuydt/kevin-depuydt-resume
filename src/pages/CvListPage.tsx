@@ -61,7 +61,8 @@ export default function CvListPage() {
   const handleDelete = async (id: string, name: string) => {
     const confirmed = await confirm({
       title: `Supprimer « ${name} » ?`,
-      description: 'Cette action est définitive.',
+      description:
+        "Cette action est définitive. Sa discussion avec l'assistant et les variantes créées pour lui (non utilisées ailleurs) seront aussi supprimées.",
       confirmLabel: 'Supprimer',
       destructive: true,
     });
