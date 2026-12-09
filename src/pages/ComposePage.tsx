@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, ChevronDown, Link2, Printer, SlidersHorizontal } from 'lucide-react';
 import type { Cv, EntryKind, JobOffer, Library } from 'core/model';
@@ -7,6 +7,7 @@ import { useCv, useCvs, useLibrary, useOffer, useOffers } from 'db/hooks';
 import { updateCv } from 'db/repository';
 import { getDeveloperActivityYears } from 'helpers/dates';
 import IconAction from 'components/page/IconAction';
+import { AssistantBridgeContext } from 'pages/assistant/AssistantBridge';
 import AssistantPanel from 'pages/assistant/AssistantPanel';
 import AtsPanel from 'pages/ats/AtsPanel';
 import { moveSection } from 'pages/compose/compose';
@@ -60,6 +61,19 @@ function Workspace({ cv, library, cvs, offers, offer }: WorkspaceProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [warningsOpen, setWarningsOpen] = useState(true);
   const [focusOffer, setFocusOffer] = useState(false);
+  const [tab, setTab] = useState<'ats' | 'assistant'>('ats');
+  const [pendingAsk, setPendingAsk] = useState<string | null>(null);
+  const bridge = useMemo(
+    () => ({
+      canAsk: Boolean(cv.offerId),
+      ask: (text: string) => {
+        setTab('assistant');
+        setPendingAsk(text);
+      },
+    }),
+    [cv.offerId],
+  );
+  const consumeAsk = useCallback(() => setPendingAsk(null), []);
   const previewAreaRef = useRef<HTMLDivElement>(null);
   const scale = usePreviewScale(previewAreaRef, PAGE_WIDTH_PX);
 
@@ -86,6 +100,7 @@ function Workspace({ cv, library, cvs, offers, offer }: WorkspaceProps) {
   };
 
   return (
+    <AssistantBridgeContext.Provider value={bridge}>
     <div className="@container -mx-6 -mb-6 h-[calc(100svh-4.25rem)] border-t">
     <div className="grid h-full grid-cols-[400px_minmax(0,1fr)] @min-[1150px]:grid-cols-[400px_minmax(0,1fr)_320px]">
       <div className="flex flex-col gap-3 overflow-y-auto border-r p-4">
@@ -182,7 +197,7 @@ function Workspace({ cv, library, cvs, offers, offer }: WorkspaceProps) {
         data-screen-only
         className="border-t bg-background p-4 @min-[1150px]:overflow-y-auto @min-[1150px]:border-t-0 @min-[1150px]:border-l"
       >
-        <Tabs defaultValue="ats">
+        <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
           <TabsList className="w-full">
             <TabsTrigger value="ats">Score ATS</TabsTrigger>
             <TabsTrigger value="assistant">Assistant</TabsTrigger>
@@ -211,12 +226,16 @@ function Workspace({ cv, library, cvs, offers, offer }: WorkspaceProps) {
           </TabsContent>
           {/* Kept mounted so a turn in progress survives switching tabs. */}
           <TabsContent value="assistant" forceMount className="data-[state=inactive]:hidden">
-            <AssistantPanel key={cv.id} cv={cv} library={library} cvs={cvs} offer={offer} />
+            <AssistantPanel key={cv.id} cv={cv} library={library} cvs={cvs} offer={offer}
+              pendingAsk={pendingAsk}
+              onAskConsumed={consumeAsk}
+            />
           </TabsContent>
         </Tabs>
       </aside>
       </div>
     </div>
     </div>
+    </AssistantBridgeContext.Provider>
   );
 }

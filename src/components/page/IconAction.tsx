@@ -5,6 +5,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 
 interface IconActionProps {
   label: string;
+  /** Tooltip text when it should differ from the accessible name. */
+  tooltip?: string;
   icon: LucideIcon;
   onClick?: MouseEventHandler<HTMLButtonElement>;
   /** Render the caller's child (e.g. a Link) instead of a button; the icon is then added inside it. */
@@ -17,7 +19,7 @@ interface IconActionProps {
 }
 
 /** Icon-only button with an accessible name and a tooltip. */
-export default function IconAction({ label, icon: Icon, onClick, asChild, variant = 'ghost', disabled, 'aria-expanded': ariaExpanded, 'aria-controls': ariaControls, children }: IconActionProps) {
+export default function IconAction({ label, tooltip, icon: Icon, onClick, asChild, variant = 'ghost', disabled, 'aria-expanded': ariaExpanded, 'aria-controls': ariaControls, children }: IconActionProps) {
   return (
     <TooltipProvider>
       <Tooltip>
@@ -30,7 +32,7 @@ export default function IconAction({ label, icon: Icon, onClick, asChild, varian
             )}
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{label}</TooltipContent>
+        <TooltipContent>{tooltip ?? label}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );

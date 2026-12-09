@@ -1,4 +1,5 @@
 import type { Cv, JobOffer, Lang, Library, TemplateId, ThemeId } from 'core/model';
+import ImproveButton from 'pages/assistant/ImproveButton';
 import DraftField from 'pages/library/DraftField';
 import { themes } from 'styling/theme';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -89,20 +90,23 @@ export default function CvSettingsBar({ cv, library, offers, onChange }: CvSetti
         </NativeSelect>
       </SettingField>
       <SettingField id="cv-setting-headline" label="Accroche">
-        <NativeSelect
-          id="cv-setting-headline"
-          value={cv.headlineVariantId}
-          onChange={(e) => {
-            const headlineVariantId = e.target.value;
-            onChange((c) => ({ ...c, headlineVariantId }));
-          }}
-        >
-          {library.profile.headlines.map((h) => (
-            <option key={h.id} value={h.id}>
-              {h.name}
-            </option>
-          ))}
-        </NativeSelect>
+        <div className="flex items-center gap-1">
+          <NativeSelect
+            id="cv-setting-headline"
+            value={cv.headlineVariantId}
+            onChange={(e) => {
+              const headlineVariantId = e.target.value;
+              onChange((c) => ({ ...c, headlineVariantId }));
+            }}
+          >
+            {library.profile.headlines.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name}
+              </option>
+            ))}
+          </NativeSelect>
+          <ImproveButton target="l'accroche" />
+        </div>
       </SettingField>
       <div className="col-span-2">
         <SettingField id={OFFER_SELECT_ID} label="Offre liée">

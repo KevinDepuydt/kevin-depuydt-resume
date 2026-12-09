@@ -19,6 +19,9 @@ interface AssistantPanelProps {
   library: Library;
   cvs: Cv[];
   offer: JobOffer | null | undefined;
+  /** A request from a targeted action, sent as soon as no turn is running. */
+  pendingAsk?: string | null;
+  onAskConsumed?: () => void;
 }
 
 const partsOf = (body: Proposal['body']): ProposalPart[] => (body.type === 'group' ? body.parts : [body]);
@@ -58,7 +61,7 @@ function ErrorMessage({ text }: { text: string }) {
 }
 
 /** Chat with Claude about the CV; proposals are shown as cards and only applied on demand. */
-export default function AssistantPanel({ cv, library, cvs, offer }: AssistantPanelProps) {
+export default function AssistantPanel({ cv, library, cvs, offer, pendingAsk = null, onAskConsumed }: AssistantPanelProps) {
   const state = useMemo<AssistantState>(() => ({ library, cvs }), [library, cvs]);
   const vars = useMemo(() => ({ years: getDeveloperActivityYears() }), []);
   const linkedOffer = offer ?? undefined;
@@ -70,6 +73,12 @@ export default function AssistantPanel({ cv, library, cvs, offer }: AssistantPan
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'end' });
   }, [messages.length, streamingText]);
+
+  useEffect(() => {
+    if (pendingAsk === null || busy) return;
+    onAskConsumed?.();
+    void send(pendingAsk);
+  }, [pendingAsk, busy, send, onAskConsumed]);
 
   const submit = () => {
     if (busy || !draft.trim()) return;

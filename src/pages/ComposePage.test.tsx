@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Cv, Entry } from 'core/model';
 import { db } from 'db/db';
 import { saveCv, saveEntry, saveProfile } from 'db/repository';
+import { runAssistantTurn } from 'core/assistant/engine';
+import { saveOffer, setSetting } from 'db/repository';
 import ComposePage from 'pages/ComposePage';
+
+vi.mock('core/assistant/engine');
 
 const skill = (id: string, fr: string, en: string): Entry => ({
   id,
@@ -141,5 +145,58 @@ describe('ComposePage', () => {
     expect(ats).toHaveAttribute('aria-selected', 'true');
     expect(assistant).toHaveAttribute('aria-selected', 'false');
     expect(ats.closest('aside')).toHaveAttribute('data-screen-only');
+  });
+
+  describe('Améliorer pour l\'offre', () => {
+    const turn = { text: '', proposals: [], stoppedAtLimit: false };
+    const linkOffer = async () => {
+      await saveOffer({ id: 'o1', title: 'Dev React', rawText: 'x' });
+      await saveCv({ ...cv, offerId: 'o1' });
+      await setSetting('anthropicApiKey', 'sk-test');
+    };
+
+    beforeEach(() => {
+      vi.mocked(runAssistantTurn).mockReset();
+      vi.mocked(runAssistantTurn).mockResolvedValue(turn);
+    });
+
+    it('switches to the Assistant tab and sends the request', async () => {
+      await linkOffer();
+      renderPage();
+      userEvent.click(await screen.findByRole('button', { name: "Améliorer pour l'offre" }));
+
+      expect(await screen.findByRole('tab', { name: 'Assistant' })).toHaveAttribute('aria-selected', 'true');
+      await waitFor(() => expect(runAssistantTurn).toHaveBeenCalledTimes(1));
+      expect(vi.mocked(runAssistantTurn).mock.calls[0][0].userText).toBe("Améliore « TypeScript » pour l'offre.");
+    });
+
+    it('is disabled without a linked offer', async () => {
+      renderPage();
+      expect(await screen.findByRole('button', { name: "Améliorer pour l'offre" })).toBeDisabled();
+    });
+
+    it('sends the request after the running turn ends', async () => {
+      await linkOffer();
+      let release!: () => void;
+      vi.mocked(runAssistantTurn)
+        .mockImplementationOnce(() => new Promise((resolve) => { release = () => resolve(turn); }))
+        .mockResolvedValue(turn);
+      renderPage();
+      userEvent.click(await screen.findByRole('button', { name: "Améliorer pour l'offre" }));
+      await waitFor(() => expect(runAssistantTurn).toHaveBeenCalledTimes(1));
+
+      userEvent.click(screen.getByRole('checkbox', { name: 'Réseaux' }));
+      await waitFor(async () => expect(await db.cvs.get('cv1')).toMatchObject({ sections: [{ items: [{}, {}] }] }));
+      await waitFor(() => expect(screen.getAllByRole('button', { name: "Améliorer pour l'offre" })).toHaveLength(2));
+      userEvent.click(screen.getAllByRole('button', { name: "Améliorer pour l'offre" })[1]);
+      expect(runAssistantTurn).toHaveBeenCalledTimes(1);
+      release();
+
+      await waitFor(() => expect(runAssistantTurn).toHaveBeenCalledTimes(2));
+      expect(vi.mocked(runAssistantTurn).mock.calls.map((c) => c[0].userText)).toEqual([
+        "Améliore « TypeScript » pour l'offre.",
+        "Améliore « Réseaux » pour l'offre.",
+      ]);
+    });
   });
 });
