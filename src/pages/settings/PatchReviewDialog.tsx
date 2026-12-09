@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -13,6 +13,12 @@ interface Props {
   applying: boolean;
   onApply: () => void;
   onCancel: () => void;
+  /** Shown as an alert above the footer (validation or apply failure). */
+  error?: string;
+  /** Disables « Appliquer » (e.g. the patch no longer validates). */
+  applyDisabled?: boolean;
+  /** Extra footer buttons, before « Annuler ». */
+  actions?: ReactNode;
 }
 
 /** Text of a variant in `lang`, with string[] fields flattened to lines. */
@@ -36,7 +42,7 @@ function VariantBlock({ variant, lang }: { variant: Variant; lang: Lang }) {
 }
 
 /** Lets the user review what a patch adds before merging it. */
-export default function PatchReviewDialog({ patch, library, staleVariants, applying, onApply, onCancel }: Props) {
+export default function PatchReviewDialog({ patch, library, staleVariants, applying, onApply, onCancel, error, applyDisabled, actions }: Props) {
   const lang: Lang = patch.cvs[0]?.lang ?? 'fr';
   const groups = useMemo(() => {
     const byEntry = new Map<string, Variant[]>();
@@ -111,11 +117,17 @@ export default function PatchReviewDialog({ patch, library, staleVariants, apply
             </section>
           )}
         </div>
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
         <DialogFooter>
+          {actions}
           <Button type="button" variant="outline" onClick={onCancel}>
             Annuler
           </Button>
-          <Button type="button" disabled={applying} onClick={onApply}>
+          <Button type="button" disabled={applying || applyDisabled} onClick={onApply}>
             Appliquer
           </Button>
         </DialogFooter>

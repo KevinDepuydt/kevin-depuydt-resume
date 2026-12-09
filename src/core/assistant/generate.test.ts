@@ -289,6 +289,23 @@ describe('runGeneration', () => {
     expect(create).toHaveBeenCalledTimes(1);
   });
 
+  it('passes the signal to the request: aborting the in-flight call → Annulé', async () => {
+    const controller = new AbortController();
+    const create = vi.fn(
+      (_params: Params, options?: { signal?: AbortSignal }) =>
+        new Promise<BetaMessage>((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () => reject(new Error('Request was aborted.')));
+        }),
+    );
+    const client: MessagesClient = { beta: { messages: { create } } };
+    const promise = runGeneration({ ...base, client, signal: controller.signal });
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0][1]).toEqual({ signal: controller.signal });
+    controller.abort();
+    const error = await errorOf(promise);
+    expect(error).toMatchObject({ kind: 'network', message: 'Annulé' });
+  });
+
   it('no valid submit after 8 tool calls → invalidResponse', async () => {
     const bad = () => toolUse('submit_patch', draft({ cv: { lang: 'fr', headlineVariantId: 'nope', sections: [] } }));
     const { client, create } = fakeClient(Array.from({ length: 10 }, () => bad));

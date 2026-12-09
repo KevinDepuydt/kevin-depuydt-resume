@@ -21,7 +21,10 @@ export class ExtractionError extends Error {
 export interface MessagesClient {
   beta: {
     messages: {
-      create(params: Anthropic.Beta.MessageCreateParamsNonStreaming): Promise<Anthropic.Beta.BetaMessage>;
+      create(
+        params: Anthropic.Beta.MessageCreateParamsNonStreaming,
+        options?: { signal?: AbortSignal },
+      ): Promise<Anthropic.Beta.BetaMessage>;
     };
   };
 }

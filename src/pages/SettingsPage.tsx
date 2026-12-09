@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { downloadJson } from '@/lib/download';
 import useConfirm from 'components/confirm/useConfirm';
 import IconAction from 'components/page/IconAction';
 import PageHeader from 'components/page/PageHeader';
@@ -25,17 +26,6 @@ import {
   setSetting,
 } from 'db/repository';
 import PatchReviewDialog from 'pages/settings/PatchReviewDialog';
-
-function downloadJson(filename: string, json: string) {
-  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-}
 
 /** API settings and full-data export/import. */
 export default function SettingsPage() {

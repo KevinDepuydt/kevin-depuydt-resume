@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
+import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Download, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { downloadJson } from '@/lib/download';
+import useConfirm from 'components/confirm/useConfirm';
 import { MAX_SCORE_ROUNDS, runGeneration, type GenerationProgress } from 'core/assistant/generate';
 import { ExchangeError } from 'core/exchange';
 import type { JobOffer, Library } from 'core/model';
-import { validatePatch, type CvPatch } from 'core/patch';
+import { patchFileName, validatePatch, type CvPatch } from 'core/patch';
 import { getLibrary, importPatchWithNote, listCvs, listOffers } from 'db/repository';
 import { errorText } from 'pages/assistant/useAssistant';
 import PatchReviewDialog from 'pages/settings/PatchReviewDialog';
@@ -22,7 +25,8 @@ interface Props {
 
 type Phase =
   | { kind: 'running' }
-  | { kind: 'review'; patch: CvPatch; library: Library; staleVariants: string[] }
+  /** `errors`: validation against the data as it is once the generation ended. */
+  | { kind: 'review'; patch: CvPatch; library: Library; staleVariants: string[]; errors: string[] }
   | { kind: 'error'; message: string };
 
 function progressText(p: GenerationProgress): string {
@@ -36,12 +40,27 @@ function progressText(p: GenerationProgress): string {
   }
 }
 
+/** Validates the patch against the current db state, so changes made during the generation show up in the review. */
+async function reviewPhase(patch: CvPatch, snapshot: Library): Promise<Phase> {
+  try {
+    const [library, cvs, offers] = await Promise.all([getLibrary(), listCvs(), listOffers()]);
+    const { errors, staleVariants } = validatePatch(patch, { library, cvs, offers });
+    return { kind: 'review', patch, library, staleVariants, errors };
+  } catch (e) {
+    // Keep the patch reviewable (and downloadable) even if the db cannot be read.
+    return { kind: 'review', patch, library: snapshot, staleVariants: [], errors: [errorText(e)] };
+  }
+}
+
 /** Generates a CV for an offer with Claude, shows the progress, then the patch review; writes only on « Appliquer ». */
 export default function GenerateCvDialog({ offer, apiKey, model, onClose }: Props) {
   const navigate = useNavigate();
+  const [confirm, confirmDialog] = useConfirm();
   const [phase, setPhase] = useState<Phase>({ kind: 'running' });
   const [progress, setProgress] = useState<string[]>([]);
   const [applying, setApplying] = useState(false);
+  const [applyError, setApplyError] = useState<string>();
+  const applyingRef = useRef(false);
   const controllerRef = useRef<AbortController>(undefined);
 
   useEffect(() => {
@@ -67,8 +86,8 @@ export default function GenerateCvDialog({ offer, apiKey, model, onClose }: Prop
           },
         });
         if (signal.aborted) return;
-        const { staleVariants } = validatePatch(patch, { library, cvs, offers });
-        setPhase({ kind: 'review', patch, library, staleVariants });
+        const next = await reviewPhase(patch, library);
+        if (!signal.aborted) setPhase(next);
       } catch (e) {
         // After a cancel the dialog is gone: the « Annulé » error is expected.
         if (!signal.aborted) setPhase({ kind: 'error', message: errorText(e) });
@@ -83,30 +102,66 @@ export default function GenerateCvDialog({ offer, apiKey, model, onClose }: Prop
     onClose();
   };
 
+  /** The generated patch cost several model calls: confirm before dropping it. */
+  const discard = async () => {
+    if (applyingRef.current) return;
+    const ok = await confirm({
+      title: 'Abandonner ce CV généré ?',
+      description: 'Le CV généré sera perdu.',
+      confirmLabel: 'Abandonner',
+      destructive: true,
+    });
+    if (ok) onClose();
+  };
+
   const apply = async (patch: CvPatch) => {
+    if (applyingRef.current) return;
+    applyingRef.current = true;
     setApplying(true);
+    setApplyError(undefined);
     try {
       await importPatchWithNote(patch);
       toast.success('CV créé');
       onClose();
       navigate(`/cv/${patch.cvs[0].id}`);
     } catch (e) {
-      setPhase({ kind: 'error', message: e instanceof ExchangeError ? e.message : errorText(e) });
+      // Nothing was written: stay in the review so Kevin can retry or download the patch.
+      setApplyError(`Échec de l'application : ${e instanceof ExchangeError ? e.message : errorText(e)}`);
     } finally {
+      applyingRef.current = false;
       setApplying(false);
     }
   };
 
   if (phase.kind === 'review') {
+    const { patch } = phase;
+    const validationError = phase.errors.length > 0 ? `Le patch ne s'applique plus : ${phase.errors.join(' ; ')}` : undefined;
     return (
-      <PatchReviewDialog
-        patch={phase.patch}
-        library={phase.library}
-        staleVariants={phase.staleVariants}
-        applying={applying}
-        onApply={() => apply(phase.patch)}
-        onCancel={onClose}
-      />
+      <>
+        <PatchReviewDialog
+          patch={patch}
+          library={phase.library}
+          staleVariants={phase.staleVariants}
+          applying={applying}
+          applyDisabled={phase.errors.length > 0}
+          error={applyError ?? validationError}
+          onApply={() => apply(patch)}
+          onCancel={discard}
+          actions={
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                downloadJson(patchFileName(offer.title, format(new Date(), 'yyyy-MM-dd')), JSON.stringify(patch, null, 2))
+              }
+            >
+              <Download />
+              Télécharger le patch
+            </Button>
+          }
+        />
+        {confirmDialog}
+      </>
     );
   }
 

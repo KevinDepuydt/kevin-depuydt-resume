@@ -167,19 +167,87 @@ describe('GenerateCvDialog', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('shows the error and writes nothing when the patch no longer applies', async () => {
+  it('keeps the review on an apply error and lets Kevin retry', async () => {
     vi.mocked(runGeneration).mockResolvedValue(patch());
     renderEditor();
     await startGeneration();
     const review = within(await screen.findByRole('dialog', { name: 'Revue du patch' }));
-    // A CV with the same id appeared since the generation.
+    // A CV with the same id appeared after the review opened.
     await saveCv({ ...patch().cvs[0], name: 'Concurrent' });
     userEvent.click(review.getByRole('button', { name: 'Appliquer' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Identifiant déjà existant (CV) : ats-cv');
+    expect(await review.findByRole('alert')).toHaveTextContent(
+      "Échec de l'application : Identifiant déjà existant (CV) : ats-cv",
+    );
+    expect(screen.getByRole('dialog', { name: 'Revue du patch' })).toBeInTheDocument();
+    expect(review.getByRole('button', { name: 'Télécharger le patch' })).toBeInTheDocument();
     expect((await getCv('ats-cv'))!.name).toBe('Concurrent');
     expect((await getLibrary()).profile.headlines.some((h) => h.id === 'ats-h')).toBe(false);
     expect(await db.conversations.count()).toBe(0);
     expect(toast.success).not.toHaveBeenCalled();
+
+    await db.cvs.delete('ats-cv');
+    userEvent.click(review.getByRole('button', { name: 'Appliquer' }));
+    expect(await screen.findByText('Page du CV')).toBeInTheDocument();
+    expect((await getCv('ats-cv'))!.name).toBe('CV Dev React');
+    expect(toast.success).toHaveBeenCalledWith('CV créé');
+  });
+
+  it('validates against the data as it is after the generation', async () => {
+    vi.mocked(runGeneration).mockImplementation(async () => {
+      // Kevin created a CV with the same id while the model was working.
+      await saveCv({ ...patch().cvs[0], name: 'Concurrent' });
+      return patch();
+    });
+    renderEditor();
+    await startGeneration();
+    const review = within(await screen.findByRole('dialog', { name: 'Revue du patch' }));
+    expect(await review.findByRole('alert')).toHaveTextContent('Identifiant déjà existant (CV) : ats-cv');
+    expect(review.getByRole('button', { name: 'Appliquer' })).toBeDisabled();
+    expect(review.getByRole('button', { name: 'Télécharger le patch' })).toBeEnabled();
+  });
+
+  it('downloads the patch as JSON named after the day and the offer', async () => {
+    let blob: Blob | undefined;
+    let fileName = '';
+    const createObjectURL = vi.fn((b: Blob) => {
+      blob = b;
+      return 'blob:patch';
+    });
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      fileName = this.download;
+    });
+    vi.mocked(runGeneration).mockResolvedValue(patch());
+    renderEditor();
+    await startGeneration();
+    const review = within(await screen.findByRole('dialog', { name: 'Revue du patch' }));
+    userEvent.click(review.getByRole('button', { name: 'Télécharger le patch' }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(fileName).toMatch(/^\d{4}-\d{2}-\d{2}-dev-react\.json$/);
+    expect(JSON.parse(await blob!.text())).toEqual(patch());
+    click.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it('asks before discarding the generated CV', async () => {
+    vi.mocked(runGeneration).mockResolvedValue(patch());
+    renderEditor();
+    await startGeneration();
+    const review = within(await screen.findByRole('dialog', { name: 'Revue du patch' }));
+    userEvent.click(review.getByRole('button', { name: 'Annuler' }));
+    let confirm = within(await screen.findByRole('alertdialog'));
+    expect(confirm.getByText('Abandonner ce CV généré ?')).toBeInTheDocument();
+    expect(confirm.getByText('Le CV généré sera perdu.')).toBeInTheDocument();
+    userEvent.click(confirm.getByRole('button', { name: 'Annuler' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('dialog', { name: 'Revue du patch' })).toBeInTheDocument();
+
+    userEvent.click(screen.getAllByRole('button', { name: 'Annuler' })[0]);
+    confirm = within(await screen.findByRole('alertdialog'));
+    userEvent.click(confirm.getByRole('button', { name: 'Abandonner' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Revue du patch' })).not.toBeInTheDocument());
+    expect(await getCv('ats-cv')).toBeUndefined();
+    expect(await db.conversations.count()).toBe(0);
   });
 
   it('is unavailable without an api key', async () => {

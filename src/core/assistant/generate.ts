@@ -405,8 +405,10 @@ export async function runGeneration(input: GenerationInput): Promise<CvPatch> {
         system,
         tools: TOOLS,
         messages,
-      });
+      }, { signal: input.signal });
     } catch (error) {
+      // « Annuler » aborts the in-flight request: report it as a cancel, not a network error.
+      checkAborted(input.signal);
       throw toExtractionError(error);
     }
     checkAborted(input.signal);

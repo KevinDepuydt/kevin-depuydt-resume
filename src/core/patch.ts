@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { Cv, EntryKind, JobOffer, Library, Variant } from 'core/model';
 import { ExchangeError, cvSchema, variantSchema } from 'core/exchange';
+import { normalize } from 'core/ats/text';
+import { cleanOfferTitle } from 'core/ats/title';
 
 export const PATCH_ENTRY_KINDS = ['experience', 'skill', 'softSkill'] as const;
 const ID_PREFIX = 'ats-';
@@ -54,6 +56,15 @@ export function hashString(text: string): string {
 /** FNV-1a 32 bits over the key-sorted JSON of the variant content, as 8 hex digits. */
 export function variantHash(variant: Variant): string {
   return hashString(stableStringify(variant.content));
+}
+
+/** `<day>-<slug>.json`, the slug being the cleaned offer title in lowercase without accents, words joined by `-`. */
+export function patchFileName(offerTitle: string, day: string): string {
+  const slug = normalize(cleanOfferTitle(offerTitle))
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .join('-');
+  return `${day}-${slug || 'offre'}.json`;
 }
 
 export function parsePatch(json: string): CvPatch {

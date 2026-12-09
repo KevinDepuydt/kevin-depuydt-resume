@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Cv, JobOffer, Library, Variant } from 'core/model';
 import { ExchangeError } from 'core/exchange';
-import { applyPatch, parsePatch, validatePatch, variantHash, type CvPatch } from 'core/patch';
+import { applyPatch, parsePatch, patchFileName, validatePatch, variantHash, type CvPatch } from 'core/patch';
 
 const variant = (id: string, title = 't'): Variant => ({
   id,
@@ -175,5 +175,18 @@ describe('applyPatch', () => {
     expect(out.library.entries[1]).toEqual(library.entries[1]);
     expect(out.library.profile.headlines.map((v) => v.id)).toEqual(['h1', 'ats-h1']);
     expect(out.cvs.map((c) => c.id)).toEqual(['cv1', 'ats-cv1']);
+  });
+});
+
+describe('patchFileName', () => {
+  it('joins the day and the slug of the cleaned offer title', () => {
+    expect(patchFileName('Développeur·se Front-End React (H/F) - CDI, Lyon', '2026-12-09')).toBe(
+      '2026-12-09-developpeur-se-front-end-react.json',
+    );
+    expect(patchFileName('Dev React', '2026-12-09')).toBe('2026-12-09-dev-react.json');
+  });
+
+  it('falls back to « offre » when the title has no word', () => {
+    expect(patchFileName(' (H/F) ', '2026-12-09')).toBe('2026-12-09-offre.json');
   });
 });
