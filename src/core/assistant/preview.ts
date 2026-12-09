@@ -137,7 +137,9 @@ function partTarget(part: ProposalPart, cv: Cv | undefined, after: AssistantStat
     case 'entryVariant': {
       const entry = after.library.entries.find((e) => e.id === part.entryId);
       if (!entry) return part.entryId;
-      const label = entryLabel(entry, selectedVariant(cv, entry), cv?.lang ?? 'fr');
+      // An entry not yet in the CV has no selected variant before: fall back to the one the proposal adds.
+      const variant = selectedVariant(cv, entry) ?? selectedVariant(after.cvs.find((c) => c.id === cv?.id), entry);
+      const label = entryLabel(entry, variant, cv?.lang ?? 'fr');
       const company = entry.kind === 'experience' ? entry.facts.company : undefined;
       return `${KIND_LABEL[entry.kind]} · ${label}${company ? ` — ${company}` : ''}`;
     }

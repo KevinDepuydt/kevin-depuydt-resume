@@ -284,6 +284,26 @@ export async function setProposalStatus(cvId: string, messageId: string, status:
   });
 }
 
+/** Replaces the text of a dossier part of a pending proposal (the user edits it before applying). */
+export async function updateProposalDossierText(cvId: string, messageId: string, partIndex: number, text: string): Promise<void> {
+  await db.transaction('rw', db.conversations, async () => {
+    const { conversation, message } = await findProposalMessage(cvId, messageId);
+    if (message.status !== 'pending') throw new Error('Proposition déjà traitée');
+    const { body } = message.proposal;
+    const parts = body.type === 'group' ? body.parts : [body];
+    const part = parts[partIndex];
+    if (part?.type !== 'dossier') throw new Error('Cette partie de la proposition n\'est pas un dossier');
+    const nextParts = parts.map((p, i) => (i === partIndex ? { ...part, text } : p));
+    const nextBody: Proposal['body'] = body.type === 'group' ? { ...body, parts: nextParts } : nextParts[0];
+    await db.conversations.put({
+      ...conversation,
+      messages: conversation.messages.map((m) =>
+        m.id === messageId && m.role === 'proposal' ? { ...m, proposal: { ...m.proposal, body: nextBody } } : m,
+      ),
+    });
+  });
+}
+
 async function readAssistantState(): Promise<AssistantState> {
   const row = await db.profile.get(PROFILE_ID);
   if (!row) throw new Error('Library not initialised: call ensureSeeded() first');

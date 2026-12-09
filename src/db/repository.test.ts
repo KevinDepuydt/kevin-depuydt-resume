@@ -12,6 +12,7 @@ import {
   deleteCv,
   getActiveConversation,
   revertProposalMessage,
+  updateProposalDossierText,
   startNewConversation,
   deleteEntry,
   deleteOffer,
@@ -380,6 +381,26 @@ describe('repository', () => {
         'Les données ont changé depuis cette proposition',
       );
       expect((await activeMessage('m-p4')).status).toBe('applied');
+    });
+
+    it('updateProposalDossierText rewrites only the dossier part text of a pending proposal', async () => {
+      await setup();
+      const base = await proposalMessage('pd');
+      const group: Proposal['body'] = {
+        type: 'group',
+        parts: [
+          { type: 'entryVariant', entryId: 'e1', content: content('b') },
+          { type: 'dossier', entryId: 'e1', section: 'Projets', text: 'avant' },
+        ],
+      };
+      await appendMessages('cv1', [{ ...base, proposal: { ...(base as { proposal: Proposal }).proposal, body: group } } as ChatMessage]);
+      const before = await snapshot();
+      await updateProposalDossierText('cv1', 'm-pd', 1, 'après');
+      const body = (await activeMessage('m-pd')).proposal.body as Extract<Proposal['body'], { type: 'group' }>;
+      expect(body.parts[1]).toMatchObject({ type: 'dossier', text: 'après', section: 'Projets' });
+      expect(body.parts[0]).toEqual({ type: 'entryVariant', entryId: 'e1', content: content('b') });
+      expect(await snapshot()).toEqual(before);
+      await expect(updateProposalDossierText('cv1', 'm-pd', 0, 'x')).rejects.toThrow();
     });
 
     it('startNewConversation archives the active one', async () => {

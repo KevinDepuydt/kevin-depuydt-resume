@@ -121,4 +121,19 @@ describe('previewProposal', () => {
     expect(l.diffs).toHaveLength(1);
     expect(l.diffs[0].label).toBe('Disposition');
   });
+
+  it('labels a new entry variant with the added variant, not the entry id', () => {
+    const s = state();
+    s.library.entries.push({
+      id: 'exp-1',
+      kind: 'experience',
+      facts: { company: 'Beta' },
+      variants: [{ id: 'old', name: 'old', content: loc({ title: 'Ancien' }, { title: 'Old' }) }],
+    });
+    const p = previewProposal(
+      make({ type: 'entryVariant', entryId: 'exp-1', content: loc({ title: 'Lead dev', description: 'X' }, { title: 'Lead dev', description: 'X' }) }),
+      s, undefined, {}, now,
+    );
+    expect(p.target).toBe('Expérience · Lead dev — Beta');
+  });
 });
