@@ -27,7 +27,7 @@ export default function IconAction({ label, tooltip, unavailableReason, icon: Ic
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button size="icon" variant={variant} aria-label={label} onClick={unavailableReason ? undefined : onClick} disabled={disabled} aria-disabled={unavailableReason ? true : undefined} aria-describedby={unavailableReason ? reasonId : undefined} aria-expanded={ariaExpanded} aria-controls={ariaControls} asChild={asChild}>
+          <Button size="icon" variant={variant} aria-label={label} onClick={unavailableReason ? undefined : onClick} disabled={disabled} aria-disabled={unavailableReason ? true : undefined} className={unavailableReason ? 'cursor-not-allowed opacity-50' : undefined} aria-describedby={unavailableReason ? reasonId : undefined} aria-expanded={ariaExpanded} aria-controls={ariaControls} asChild={asChild}>
             {asChild && children ? (
               cloneElement(children, undefined, <Icon />)
             ) : (
