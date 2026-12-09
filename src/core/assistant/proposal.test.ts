@@ -1,0 +1,343 @@
+import { describe, expect, it } from 'vitest';
+import type { Cv, Library, TextFields, Variant } from 'core/model';
+import {
+  applyProposal,
+  fingerprintsFor,
+  staleKeys,
+  validateProposal,
+  type AssistantState,
+  type Proposal,
+  type ProposalBody,
+  type ProposalPart,
+} from 'core/assistant/proposal';
+import { hashString, variantHash } from 'core/patch';
+
+const text = (description: string): { fr: TextFields; en: TextFields } => ({
+  fr: { description: `${description} (fr)` },
+  en: { description: `${description} (en)` },
+});
+
+const variant = (id: string, over: Partial<Variant> = {}): Variant => ({
+  id,
+  name: id,
+  content: text(id),
+  ...over,
+});
+
+const library: Library = {
+  profile: {
+    name: 'N',
+    contact: { email: 'e', phone: 'p', linkedin: 'l', github: 'g' },
+    headlines: [
+      {
+        id: 'headline-default',
+        name: 'Défaut',
+        content: { fr: { title: 'Dev', introduction: 'Intro' }, en: { title: 'Dev', introduction: 'Intro' } },
+      },
+    ],
+  },
+  entries: [
+    { id: 'exp-0', kind: 'experience', facts: {}, dossier: '## Contexte\nA\n', variants: [variant('exp-0-default'), variant('exp-0-short')] },
+    { id: 'exp-1', kind: 'experience', facts: {}, variants: [variant('exp-1-default')] },
+    { id: 'skill-0', kind: 'skill', facts: {}, variants: [variant('skill-0-default')] },
+    { id: 'edu-0', kind: 'education', facts: {}, variants: [variant('edu-0-default')] },
+  ],
+};
+
+const makeCv = (id: string, name: string): Cv => ({
+  id,
+  name,
+  lang: 'fr',
+  theme: 'default',
+  template: 'modern',
+  showPhoto: false,
+  headlineVariantId: 'headline-default',
+  sections: [{ kind: 'experience', items: [{ entryId: 'exp-0', variantId: 'exp-0-default' }] }],
+  updatedAt: '2026-01-01',
+});
+
+const baseState = (): AssistantState => structuredClone({ library, cvs: [makeCv('cv1', 'CV 1'), makeCv('cv2', 'CV 2')] });
+
+const ids = (...list: string[]) => {
+  const queue = [...list];
+  return () => {
+    const id = queue.shift();
+    if (!id) throw new Error('no more ids');
+    return id;
+  };
+};
+
+const opts = (...list: string[]) => ({ newId: ids(...list), today: '2026-12-09' });
+
+const proposal = (body: ProposalBody, state: AssistantState, over: Partial<Proposal> = {}): Proposal => {
+  const cvId = over.cvId ?? 'cv1';
+  const cv = state.cvs.find((c) => c.id === cvId)!;
+  return {
+    id: 'p',
+    cvId,
+    createdAt: '2026-12-09T10:00:00Z',
+    rationale: 'Parce que.',
+    usesChatFacts: false,
+    body,
+    fingerprints: fingerprintsFor(body, cv, state),
+    ...over,
+  };
+};
+
+const entryVariant = (description: string, entryId = 'exp-0', position?: number): ProposalPart => ({
+  type: 'entryVariant',
+  entryId,
+  content: text(description),
+  ...(position === undefined ? {} : { position }),
+});
+
+const cv = (state: AssistantState, id: string) => state.cvs.find((c) => c.id === id)!;
+const entry = (state: AssistantState, id: string) => state.library.entries.find((e) => e.id === id)!;
+
+describe('applyProposal — entryVariant', () => {
+  it('creates a variant dedicated to the CV and selects it', () => {
+    const state = baseState();
+    const before = structuredClone(state);
+    const { state: next, replaced } = applyProposal(state, proposal(entryVariant('new'), state), opts('n1'));
+
+    const created = entry(next, 'exp-0').variants.find((v) => v.id === 'n1');
+    expect(created).toEqual({ id: 'n1', name: 'CV 1 · 2026-12-09', cvId: 'cv1', content: text('new') });
+    expect(cv(next, 'cv1').sections[0].items).toEqual([{ entryId: 'exp-0', variantId: 'n1' }]);
+    expect(cv(next, 'cv2')).toEqual(cv(state, 'cv2'));
+    expect(entry(next, 'exp-0').variants.find((v) => v.id === 'exp-0-default')).toEqual(variant('exp-0-default'));
+    expect(replaced).toEqual([]);
+    expect(state).toEqual(before);
+  });
+
+  it('updates the dedicated, unshared variant in place', () => {
+    const s0 = baseState();
+    const s1 = applyProposal(s0, proposal(entryVariant('first'), s0), opts('n1')).state;
+    const previous = entry(s1, 'exp-0').variants.find((v) => v.id === 'n1')!;
+    const { state: s2, replaced } = applyProposal(s1, proposal(entryVariant('second'), s1), opts('n2'));
+
+    expect(entry(s2, 'exp-0').variants.map((v) => v.id)).toEqual(['exp-0-default', 'exp-0-short', 'n1']);
+    expect(entry(s2, 'exp-0').variants[2]).toEqual({ ...previous, content: text('second') });
+    expect(cv(s2, 'cv1').sections[0].items[0].variantId).toBe('n1');
+    expect(replaced).toEqual([{ key: 'exp-0/n1', previous }]);
+  });
+
+  it('creates a new variant when the dedicated one is also selected by another CV', () => {
+    const s0 = baseState();
+    const s1 = applyProposal(s0, proposal(entryVariant('first'), s0), opts('n1')).state;
+    cv(s1, 'cv2').sections[0].items[0].variantId = 'n1';
+    const n1 = entry(s1, 'exp-0').variants.find((v) => v.id === 'n1')!;
+    const { state: s2, replaced } = applyProposal(s1, proposal(entryVariant('second'), s1), opts('n2'));
+
+    expect(entry(s2, 'exp-0').variants.find((v) => v.id === 'n1')).toEqual(n1);
+    expect(entry(s2, 'exp-0').variants.find((v) => v.id === 'n2')).toMatchObject({ cvId: 'cv1', content: text('second') });
+    expect(cv(s2, 'cv1').sections[0].items[0].variantId).toBe('n2');
+    expect(cv(s2, 'cv2').sections[0].items[0].variantId).toBe('n1');
+    expect(replaced).toEqual([]);
+  });
+
+  it('adds an entry missing from the CV to its section, at position or at the end', () => {
+    const s0 = baseState();
+    const atStart = applyProposal(s0, proposal(entryVariant('x', 'exp-1', 0), s0), opts('n1')).state;
+    expect(cv(atStart, 'cv1').sections[0].items).toEqual([
+      { entryId: 'exp-1', variantId: 'n1' },
+      { entryId: 'exp-0', variantId: 'exp-0-default' },
+    ]);
+    const atEnd = applyProposal(s0, proposal(entryVariant('x', 'exp-1'), s0), opts('n1')).state;
+    expect(cv(atEnd, 'cv1').sections[0].items.map((i) => i.entryId)).toEqual(['exp-0', 'exp-1']);
+  });
+
+  it('creates the section at the end of cv.sections when absent', () => {
+    const s0 = baseState();
+    const next = applyProposal(s0, proposal(entryVariant('x', 'skill-0'), s0), opts('n1')).state;
+    expect(cv(next, 'cv1').sections).toEqual([
+      { kind: 'experience', items: [{ entryId: 'exp-0', variantId: 'exp-0-default' }] },
+      { kind: 'skill', items: [{ entryId: 'skill-0', variantId: 'n1' }] },
+    ]);
+  });
+});
+
+describe('applyProposal — headline', () => {
+  const headline = (title: string): ProposalBody => ({
+    type: 'headline',
+    content: { fr: { title, introduction: 'I' }, en: { title, introduction: 'I' } },
+  });
+
+  it('creates, then updates in place, then forks when shared', () => {
+    const s0 = baseState();
+    const r1 = applyProposal(s0, proposal(headline('A'), s0), opts('h1'));
+    expect(r1.state.library.profile.headlines.find((v) => v.id === 'h1')).toEqual({
+      id: 'h1',
+      name: 'CV 1 · 2026-12-09',
+      cvId: 'cv1',
+      content: { fr: { title: 'A', introduction: 'I' }, en: { title: 'A', introduction: 'I' } },
+    });
+    expect(cv(r1.state, 'cv1').headlineVariantId).toBe('h1');
+    expect(cv(r1.state, 'cv2').headlineVariantId).toBe('headline-default');
+    expect(r1.replaced).toEqual([]);
+
+    const previous = r1.state.library.profile.headlines.find((v) => v.id === 'h1')!;
+    const r2 = applyProposal(r1.state, proposal(headline('B'), r1.state), opts('h2'));
+    expect(r2.state.library.profile.headlines.map((v) => v.id)).toEqual(['headline-default', 'h1']);
+    expect(r2.state.library.profile.headlines[1].content.fr.title).toBe('B');
+    expect(r2.replaced).toEqual([{ key: 'headline/h1', previous }]);
+
+    cv(r2.state, 'cv2').headlineVariantId = 'h1';
+    const r3 = applyProposal(r2.state, proposal(headline('C'), r2.state), opts('h3'));
+    expect(r3.state.library.profile.headlines.find((v) => v.id === 'h1')!.content.fr.title).toBe('B');
+    expect(cv(r3.state, 'cv1').headlineVariantId).toBe('h3');
+    expect(r3.replaced).toEqual([]);
+  });
+});
+
+describe('applyProposal — layout', () => {
+  it('applies remove / add / moveItem / moveSection in order', () => {
+    const s0 = baseState();
+    cv(s0, 'cv1').sections.push({ kind: 'skill', items: [{ entryId: 'skill-0', variantId: 'skill-0-default' }] });
+    const body: ProposalBody = {
+      type: 'layout',
+      ops: [
+        { op: 'add', entryId: 'exp-1', variantId: 'exp-1-default' },
+        { op: 'remove', entryId: 'skill-0' },
+        { op: 'add', entryId: 'edu-0', variantId: 'edu-0-default' },
+        { op: 'moveItem', entryId: 'exp-1', toIndex: 0 },
+        { op: 'moveSection', kind: 'education', toIndex: 0 },
+      ],
+    };
+    const next = applyProposal(s0, proposal(body, s0), opts()).state;
+    expect(cv(next, 'cv1').sections).toEqual([
+      { kind: 'education', items: [{ entryId: 'edu-0', variantId: 'edu-0-default' }] },
+      {
+        kind: 'experience',
+        items: [
+          { entryId: 'exp-1', variantId: 'exp-1-default' },
+          { entryId: 'exp-0', variantId: 'exp-0-default' },
+        ],
+      },
+      { kind: 'skill', items: [] },
+    ]);
+  });
+
+  it('adds at the given position', () => {
+    const s0 = baseState();
+    const body: ProposalBody = { type: 'layout', ops: [{ op: 'add', entryId: 'exp-1', variantId: 'exp-1-default', position: 0 }] };
+    const next = applyProposal(s0, proposal(body, s0), opts()).state;
+    expect(cv(next, 'cv1').sections[0].items.map((i) => i.entryId)).toEqual(['exp-1', 'exp-0']);
+  });
+});
+
+describe('applyProposal — group', () => {
+  it('applies every part on the same state', () => {
+    const s0 = baseState();
+    const body: ProposalBody = {
+      type: 'group',
+      parts: [
+        entryVariant('git'),
+        { type: 'dossier', entryId: 'exp-0', section: 'Technologies et méthodes', text: '- Git.' },
+      ],
+    };
+    const next = applyProposal(s0, proposal(body, s0, { usesChatFacts: true }), opts('n1')).state;
+    expect(cv(next, 'cv1').sections[0].items[0].variantId).toBe('n1');
+    expect(entry(next, 'exp-0').dossier).toBe('## Contexte\nA\n\n## Technologies et méthodes\n- Git.\n');
+    expect(entry(s0, 'exp-0').dossier).toBe('## Contexte\nA\n');
+  });
+});
+
+describe('validateProposal', () => {
+  const valid = (body: ProposalBody, over: Partial<Proposal> = {}) => {
+    const s = baseState();
+    const { fingerprints: _f, ...rest } = proposal(body, s, over);
+    return validateProposal(rest, s);
+  };
+
+  it('accepts a valid proposal', () => {
+    expect(valid(entryVariant('x'))).toEqual([]);
+    expect(
+      valid(
+        {
+          type: 'group',
+          parts: [
+            entryVariant('x'),
+            { type: 'dossier', entryId: 'exp-0', section: 'Projets', text: 'P' },
+          ],
+        },
+        { usesChatFacts: true },
+      ),
+    ).toEqual([]);
+  });
+
+  it('rejects an unknown CV', () => {
+    const s = baseState();
+    const { fingerprints: _f, ...rest } = proposal(entryVariant('x'), s);
+    expect(validateProposal({ ...rest, cvId: 'nope' }, s)).toEqual(['CV inconnu : nope']);
+  });
+
+  it('rejects an unknown entry', () => {
+    expect(valid(entryVariant('x', 'nope'))).toEqual(['Entrée inconnue : nope']);
+  });
+
+  it('rejects a dossier on an entry that is not an experience or education', () => {
+    expect(valid({ type: 'dossier', entryId: 'skill-0', section: 'Contexte', text: 'x' })).toHaveLength(1);
+  });
+
+  it('rejects FR and EN with different keys, or empty texts', () => {
+    expect(
+      valid({ type: 'entryVariant', entryId: 'exp-0', content: { fr: { description: 'a' }, en: { context: 'a' } } }),
+    ).toHaveLength(1);
+    expect(
+      valid({ type: 'entryVariant', entryId: 'exp-0', content: { fr: { description: ' ' }, en: { description: '' } } }),
+    ).toHaveLength(1);
+    expect(
+      valid({ type: 'headline', content: { fr: { title: '', introduction: '' }, en: { title: '', introduction: '' } } }),
+    ).toHaveLength(1);
+  });
+
+  it('rejects a layout add of a variant that belongs to another entry', () => {
+    expect(valid({ type: 'layout', ops: [{ op: 'add', entryId: 'exp-1', variantId: 'exp-0-default' }] })).toHaveLength(1);
+  });
+
+  it('requires a dossier part when the proposal uses chat facts', () => {
+    expect(valid(entryVariant('x'), { usesChatFacts: true })).toEqual([
+      'Un fait donné dans la discussion doit être consigné dans le dossier (proposition groupée)',
+    ]);
+  });
+});
+
+describe('fingerprintsFor', () => {
+  it('covers only what the body reads or modifies', () => {
+    const s = baseState();
+    const c = cv(s, 'cv1');
+    expect(fingerprintsFor(entryVariant('x'), c, s)).toEqual({
+      'exp-0/exp-0-default': variantHash(entry(s, 'exp-0').variants[0]),
+    });
+    expect(fingerprintsFor({ type: 'dossier', entryId: 'exp-0', section: 'Contexte', text: 'x' }, c, s)).toEqual({
+      'dossier/exp-0': hashString('## Contexte\nA\n'),
+    });
+    expect(fingerprintsFor({ type: 'layout', ops: [{ op: 'remove', entryId: 'exp-0' }] }, c, s)).toEqual({
+      'layout/cv1': hashString(JSON.stringify(c.sections)),
+    });
+    expect(Object.keys(fingerprintsFor({ type: 'headline', content: { fr: { title: 'a', introduction: '' }, en: { title: 'a', introduction: '' } } }, c, s))).toEqual(['headline/headline-default']);
+  });
+});
+
+describe('staleKeys', () => {
+  it('flags only the data read by the proposal', () => {
+    const s0 = baseState();
+    const onExp = proposal(entryVariant('later'), s0);
+    const onHeadline = proposal(
+      { type: 'headline', content: { fr: { title: 'T', introduction: 'I' }, en: { title: 'T', introduction: 'I' } } },
+      s0,
+    );
+    expect(staleKeys(onExp, s0)).toEqual([]);
+
+    const s1 = applyProposal(s0, proposal(entryVariant('first'), s0), opts('n1')).state;
+    expect(staleKeys(onExp, s1)).toEqual(['exp-0/exp-0-default']);
+    expect(staleKeys(onHeadline, s1)).toEqual([]);
+  });
+
+  it('flags a changed dossier', () => {
+    const s0 = baseState();
+    const p = proposal({ type: 'dossier', entryId: 'exp-0', section: 'Contexte', text: 'B' }, s0);
+    const s1 = applyProposal(s0, p, opts()).state;
+    expect(staleKeys(p, s1)).toEqual(['dossier/exp-0']);
+  });
+});

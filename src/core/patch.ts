@@ -41,15 +41,19 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** FNV-1a 32 bits over the key-sorted JSON of the variant content, as 8 hex digits. */
-export function variantHash(variant: Variant): string {
-  const text = stableStringify(variant.content);
+/** FNV-1a 32 bits over the UTF-16 code units of the text, as 8 hex digits. */
+export function hashString(text: string): string {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     hash ^= text.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
   return hash.toString(16).padStart(8, '0');
+}
+
+/** FNV-1a 32 bits over the key-sorted JSON of the variant content, as 8 hex digits. */
+export function variantHash(variant: Variant): string {
+  return hashString(stableStringify(variant.content));
 }
 
 export function parsePatch(json: string): CvPatch {
