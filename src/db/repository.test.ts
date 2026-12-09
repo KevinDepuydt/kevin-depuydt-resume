@@ -6,6 +6,7 @@ import type { AtsCriterion, Cv, Entry, JobOffer } from 'core/model';
 import { db } from 'db/db';
 import type { ChatMessage } from 'core/assistant/conversation';
 import { fingerprintsFor, type Proposal } from 'core/assistant/proposal';
+import type { CvPatch } from 'core/patch';
 import {
   appendMessages,
   applyProposalMessage,
@@ -25,6 +26,7 @@ import {
   getLibrary,
   getSetting,
   importAll,
+  importPatchWithNote,
   listCvs,
   listOffers,
   modifyOffer,
@@ -525,5 +527,59 @@ describe('repository', () => {
       expect(kept.variants).toHaveLength(1);
       expect(kept.variants[0].cvId).toBeUndefined();
     });
+  });
+});
+
+describe('importPatchWithNote', () => {
+  const patchFor = (note: string): CvPatch => ({
+    kind: 'cv-factory-patch',
+    schemaVersion: 1,
+    createdAt: '2026-12-09T10:00:00.000Z',
+    offerId: 'o1',
+    note,
+    base: { exportedAt: '2026-12-09T10:00:00.000Z', variantHashes: {} },
+    headlineVariants: [{ id: 'ats-h', name: 'Ciblée', content: { fr: { title: 'Dev' }, en: { title: 'Dev' } } }],
+    entryVariants: [],
+    cvs: [
+      {
+        id: 'ats-cv',
+        name: 'CV offre',
+        lang: 'fr',
+        theme: 'default',
+        template: 'modern',
+        showPhoto: false,
+        headlineVariantId: 'ats-h',
+        offerId: 'o1',
+        sections: [],
+        updatedAt: '2026-12-09T10:00:00.000Z',
+      },
+    ],
+  });
+
+  beforeEach(async () => {
+    await ensureSeeded();
+    await saveOffer({ id: 'o1', title: 'Dev', rawText: 'x' });
+  });
+
+  it('creates the CV and an active conversation whose first message is the note', async () => {
+    await importPatchWithNote(patchFor('Voici le CV.'));
+    expect((await getCv('ats-cv'))!.name).toBe('CV offre');
+    expect((await getLibrary()).profile.headlines.some((h) => h.id === 'ats-h')).toBe(true);
+    const conversation = (await getActiveConversation('ats-cv'))!;
+    expect(conversation.messages).toHaveLength(1);
+    expect(conversation.messages[0]).toMatchObject({ role: 'assistant', text: 'Voici le CV.' });
+  });
+
+  it('skips the message when the note is empty', async () => {
+    await importPatchWithNote(patchFor('  '));
+    expect(await getCv('ats-cv')).toBeDefined();
+    expect((await getActiveConversation('ats-cv'))?.messages ?? []).toHaveLength(0);
+  });
+
+  it('writes nothing when the patch is invalid', async () => {
+    await db.offers.delete('o1');
+    await expect(importPatchWithNote(patchFor('Note'))).rejects.toBeInstanceOf(ExchangeError);
+    expect(await getCv('ats-cv')).toBeUndefined();
+    expect(await db.conversations.where('cvId').equals('ats-cv').count()).toBe(0);
   });
 });

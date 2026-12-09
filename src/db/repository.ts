@@ -224,22 +224,36 @@ export async function importAll(json: string): Promise<void> {
 
 /** Merges an agent patch into the db in one transaction, re-validating against the current state. */
 export async function importPatch(patch: CvPatch): Promise<void> {
-  await db.transaction('rw', [db.profile, db.entries, db.cvs, db.offers], async () => {
-    const row = await db.profile.get(PROFILE_ID);
-    if (!row) throw new Error('Library not initialised: call ensureSeeded() first');
-    const { id: _id, ...profile } = row;
-    const library: Library = { profile, entries: await db.entries.toArray() };
-    const cvs = await db.cvs.toArray();
-    const offers = await db.offers.toArray();
-    const { errors } = validatePatch(patch, { library, cvs, offers });
-    if (errors.length > 0) throw new ExchangeError(errors.join(' ; '));
-    const next = applyPatch({ library, cvs }, patch);
-    await db.profile.put({ ...next.library.profile, id: PROFILE_ID });
-    const changed = next.library.entries.filter((entry, i) => entry !== library.entries[i]);
-    await db.entries.bulkPut(changed);
-    const knownCvs = new Set(cvs.map((c) => c.id));
-    await db.cvs.bulkPut(next.cvs.filter((c) => !knownCvs.has(c.id)));
+  await db.transaction('rw', [db.profile, db.entries, db.cvs, db.offers], () => mergePatch(patch));
+}
+
+/** Merges a generated patch and opens the new CV's discussion with the agent note, in one transaction. */
+export async function importPatchWithNote(patch: CvPatch): Promise<void> {
+  await db.transaction('rw', [db.profile, db.entries, db.cvs, db.offers, db.conversations], async () => {
+    await mergePatch(patch);
+    const cvId = patch.cvs[0]?.id;
+    if (cvId && patch.note.trim()) {
+      await appendMessages(cvId, [{ id: newId(), role: 'assistant', text: patch.note, createdAt: new Date().toISOString() }]);
+    }
   });
+}
+
+/** Validates a patch against the current db state and writes it; runs inside the caller's transaction. */
+async function mergePatch(patch: CvPatch): Promise<void> {
+  const row = await db.profile.get(PROFILE_ID);
+  if (!row) throw new Error('Library not initialised: call ensureSeeded() first');
+  const { id: _id, ...profile } = row;
+  const library: Library = { profile, entries: await db.entries.toArray() };
+  const cvs = await db.cvs.toArray();
+  const offers = await db.offers.toArray();
+  const { errors } = validatePatch(patch, { library, cvs, offers });
+  if (errors.length > 0) throw new ExchangeError(errors.join(' ; '));
+  const next = applyPatch({ library, cvs }, patch);
+  await db.profile.put({ ...next.library.profile, id: PROFILE_ID });
+  const changed = next.library.entries.filter((entry, i) => entry !== library.entries[i]);
+  await db.entries.bulkPut(changed);
+  const knownCvs = new Set(cvs.map((c) => c.id));
+  await db.cvs.bulkPut(next.cvs.filter((c) => !knownCvs.has(c.id)));
 }
 
 const STALE_ERROR = 'Les données ont changé depuis cette proposition';

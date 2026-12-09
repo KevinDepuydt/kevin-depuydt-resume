@@ -1,15 +1,17 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { KeyRound, Loader2, Sparkles } from 'lucide-react';
+import { KeyRound, Loader2, Sparkles, WandSparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import useConfirm from 'components/confirm/useConfirm';
 import { extractCriteria, ExtractionError, type ExtractionErrorKind } from 'core/ats/extract';
 import type { JobOffer } from 'core/model';
 import { getOffer, modifyOffer, updateOffer } from 'db/repository';
 import DraftField from 'pages/library/DraftField';
 import CriteriaEditor from 'pages/offers/CriteriaEditor';
+import GenerateCvDialog from 'pages/offers/GenerateCvDialog';
 
 const ERROR_MESSAGES: Record<ExtractionErrorKind, string> = {
   auth: 'Clé API refusée',
@@ -39,6 +41,23 @@ export default function OfferEditor({ offer, apiKey, model }: OfferEditorProps) 
   const [error, setError] = useState<string>();
   const hasApiKey = apiKey.trim() !== '';
   const extracted = offer.criteria !== undefined;
+  const [generating, setGenerating] = useState(false);
+  const generateReasonId = useId();
+  const generateUnavailable = !hasApiKey
+    ? 'Ajoutez une clé API dans les Réglages'
+    : !offer.criteria?.length
+      ? "Extrayez d'abord les critères"
+      : undefined;
+
+  const generate = async () => {
+    if (generateUnavailable || generating) return;
+    const ok = await confirm({
+      title: 'Générer un CV ?',
+      description: `Plusieurs appels au modèle ${model} (jusqu'à 3 tours de score).`,
+      confirmLabel: 'Générer',
+    });
+    if (ok) setGenerating(true);
+  };
 
   const extract = async () => {
     if (
@@ -102,6 +121,29 @@ export default function OfferEditor({ offer, apiKey, model }: OfferEditorProps) 
               {loading ? <Loader2 className="animate-spin" /> : <Sparkles />}
               {extracted ? 'Ré-extraire' : 'Extraire les critères'}
             </Button>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-disabled={generateUnavailable ? true : undefined}
+                    aria-describedby={generateUnavailable ? generateReasonId : undefined}
+                    className={generateUnavailable ? 'opacity-50' : undefined}
+                    onClick={generate}
+                  >
+                    <WandSparkles />
+                    Générer un CV pour l'offre
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{generateUnavailable ?? 'Crée un CV une colonne ciblé sur cette offre'}</TooltipContent>
+              </Tooltip>
+              {generateUnavailable && (
+                <span id={generateReasonId} className="sr-only">
+                  {generateUnavailable}
+                </span>
+              )}
+            </TooltipProvider>
             {loading && (
               <span role="status" className="text-sm text-muted-foreground">
                 Extraction en cours…
@@ -126,6 +168,9 @@ export default function OfferEditor({ offer, apiKey, model }: OfferEditorProps) 
         </Card>
       )}
       {confirmDialog}
+      {generating && (
+        <GenerateCvDialog offer={offer} apiKey={apiKey} model={model} onClose={() => setGenerating(false)} />
+      )}
     </div>
   );
 }
