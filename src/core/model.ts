@@ -7,6 +7,8 @@ export type TextFields = Record<string, string | string[]>;
 export interface Variant {
   id: string;
   name: string;
+  /** Id of the CV this variant was written for by the assistant. */
+  cvId?: string;
   content: Localized<TextFields>;
 }
 

@@ -35,6 +35,7 @@ const localized = <T extends z.ZodType>(schema: T) => z.object({ fr: schema, en:
 export const variantSchema = z.object({
   id: z.string(),
   name: z.string(),
+  cvId: z.string().optional(),
   content: localized(textFields),
 });
 

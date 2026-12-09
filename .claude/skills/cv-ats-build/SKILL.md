@@ -50,7 +50,7 @@ Pour chaque critère (requis d'abord) : quelles expériences le **prouvent** (do
 - `template: "modern"` (« Moderne (ATS) », une colonne), `theme: "default"`, `showPhoto: false`.
 - `lang` = `offer.lang` ; si absente, la langue du CV de départ.
 - Sections, dans cet ordre : `experience`, `skill`, `softSkill` (si utile), `education`, `language`. Expériences de la plus récente à la plus ancienne.
-- Budget : ≤ ~550 mots imprimés (`words` dans `score`). Une expérience ancienne et sans lien avec l'offre peut être retirée si le budget l'exige.
+- Budget : ≤ ~550 mots imprimés (vérifier avec `words` dans la sortie de `npm run ats -- score`). Une expérience ancienne et sans lien avec l'offre peut être retirée si le budget l'exige.
 
 ### 4. Rédiger les variantes (selon `references/redaction.md`)
 
@@ -63,7 +63,7 @@ Pour chaque critère (requis d'abord) : quelles expériences le **prouvent** (do
 
 ### 5. Écrire le patch, scorer, corriger (max 3 tours)
 
-- Ids : `ats-` + UUID aléatoire (`node -e 'console.log(crypto.randomUUID())'`), un neuf pour chaque variante et pour le CV.
+- Ids : préfixe `ats-` obligatoire (le patch est rejeté sinon) + UUID aléatoire (`node -e 'console.log(crypto.randomUUID())'`), un neuf pour chaque variante et pour le CV.
 - Noms (variantes et CV) : `ATS · <titre offre> · <AAAA-MM-JJ>` (titre nettoyé de l'offre, date du jour).
 - `base.exportedAt` = `exportedAt` de l'export ; `base.variantHashes` : une clé par **variante existante réutilisée** par le CV du patch — `<entryId>/<variantId>` pour une entrée, `headline/<variantId>` pour une accroche existante — avec la valeur de `npm run ats -- hash <export> --entry <entryId> --variant <variantId>` (`--entry headline` pour une accroche). Les variantes `ats-` du patch n'y figurent pas.
 - Brouillon dans `.ats/patches/<AAAA-MM-JJ>-<slug-offre>.json` (slug : titre nettoyé de l'offre en minuscules, sans accents, mots séparés par `-`).

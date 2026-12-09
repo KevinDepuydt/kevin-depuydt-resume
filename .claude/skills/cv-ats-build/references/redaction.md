@@ -1,10 +1,10 @@
 # Règles de rédaction d'une variante (CV ATS)
 
-Référence commune des skills `cv-ats-build` et `cv-ats-evaluate`. Source de vérité : le **dossier** de l'entrée (`Entry.dossier`) et les variantes existantes. Rien d'autre.
+Référence commune des skills `cv-ats-build` et `cv-ats-evaluate` et de l'assistant de l'app. Sources de faits : le **dossier** de l'entrée (`Entry.dossier`), les variantes existantes et, dans l'app, les faits que Kevin énonce dans la discussion (consignés dans le dossier en même temps). Rien d'autre.
 
 ## Interdits (à relire avant chaque variante)
 
-- **Aucun fait absent du dossier ou des variantes existantes** : pas de mission, chiffre, techno, client, date, taille d'équipe ou résultat inventé ou « arrondi ». Un critère de l'offre sans preuve **n'est pas écrit** : il va dans la note du patch.
+- **Aucun fait absent du dossier ou des variantes existantes** : pas de mission, chiffre, techno, client, date, taille d'équipe ou résultat inventé ou « arrondi ». Un critère de l'offre sans preuve **n'est pas écrit** : il est signalé (note du patch, ou message de l'assistant).
 - Pas de superlatifs creux (« expert reconnu », « solutions innovantes », « passionné »).
 - Pas de soft skills auto-déclarées dans la prose (« rigoureux », « force de proposition ») : les montrer par une action.
 - Pas de texte caché, de mots-clés en blanc, de liste de mots-clés hors contexte, de répétition d'un même terme.
@@ -46,7 +46,7 @@ Champs : `title`, `introduction`.
 
 Champ : `label`.
 
-- Une variante `ats-` peut **réordonner et filtrer** les éléments d'un libellé (ceux de l'offre d'abord, retirer ceux sans rapport).
+- Une nouvelle variante peut **réordonner et filtrer** les éléments d'un libellé (ceux de l'offre d'abord, retirer ceux sans rapport).
 - Elle n'ajoute **aucun terme absent** d'une variante existante ou d'un dossier.
 - Au-delà de 50 éléments de compétences imprimés (découpés sur `,` `;` `/` et retours à la ligne), le score applique la pénalité « bourrage ».
 
@@ -56,7 +56,7 @@ Toujours remplir `fr` **et** `en` : la langue du CV d'abord, la traduction ensui
 
 ## Budget de longueur
 
-CV entier ≤ ~550 mots imprimés pour tenir une page en `modern` (le CV principal du seed fait ~500 mots). Vérifier avec `words` dans la sortie de `npm run ats -- score`. Le débordement réel se vérifie dans l'app (« Le CV dépasse une page »).
+CV entier ≤ ~550 mots imprimés pour tenir une page en `modern` (le CV principal du seed fait ~500 mots). Le débordement réel se vérifie dans l'app (« Le CV dépasse une page »).
 
 ## Exemples avant / après (expérience `exp-0` du seed)
 

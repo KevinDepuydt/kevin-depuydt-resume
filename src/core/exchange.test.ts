@@ -47,6 +47,14 @@ const makeData = () => {
 const asBytes = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
 
 describe('exchange', () => {
+  it('round-trips a variant cvId', async () => {
+    const x = makeData();
+    x.library.entries[0].variants.push({ id: 'v2', name: 'n2', cvId: 'cv1', content: { fr: { text: 'a' }, en: { text: 'b' } } });
+    const y = await parse(await serialize(x));
+    expect(y.library.entries[0].variants[1].cvId).toBe('cv1');
+    expect('cvId' in y.library.entries[0].variants[0]).toBe(false);
+  });
+
   it('round-trips, photo included', async () => {
     const x = makeData();
     const y = await parse(await serialize(x));
