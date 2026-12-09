@@ -4,7 +4,7 @@ import type { CvPatch } from 'core/patch';
 import { resolveCv } from 'core/resolve';
 import { scoreCv } from 'core/ats/score';
 import type { AtsReport } from 'core/ats/score';
-import { cvToSections } from 'core/ats/text';
+import { countPrintedWords, cvToSections } from 'core/ats/text';
 import { tfidfCosine } from 'core/ats/similarity';
 import { getDeveloperActivityYears } from 'helpers/dates';
 
@@ -71,7 +71,7 @@ export function cvReport(
   return {
     ...report,
     similarity: tfidfCosine(offer.rawText, text),
-    words: text.split(/\s+/).filter(Boolean).length,
+    words: countPrintedWords(cv, state.library, cliVars()),
     lines: text.split('\n').filter((l) => l.trim() !== '').length,
   };
 }

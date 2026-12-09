@@ -1,5 +1,5 @@
-import type { AtsCriterion, EntryKind } from 'core/model';
-import type { ResolvedCv, ResolvedSection } from 'core/resolve';
+import type { AtsCriterion, Cv, EntryKind, Library } from 'core/model';
+import { resolveCv, type ResolvedCv, type ResolvedSection } from 'core/resolve';
 import { visibleTextFields } from 'core/visibleText';
 
 export type Zone = 'headline' | 'experience' | 'skills' | 'other';
@@ -129,4 +129,16 @@ export function findCriterion(sections: CvTextSection[], c: AtsCriterion): Zone[
   const zones: Zone[] = [];
   for (const section of matchingSections(sections, c)) if (!zones.includes(section.zone)) zones.push(section.zone);
   return zones;
+}
+
+/** The printed CV as one plain text, in reading order, one line per field. */
+export function cvPlainTextOf(cv: ResolvedCv): string {
+  return cvToSections(cv)
+    .map((s) => s.text)
+    .join('\n');
+}
+
+/** Number of words of the printed text of a CV. */
+export function countPrintedWords(cv: Cv, library: Library, vars: Record<string, string | number>): number {
+  return cvPlainTextOf(resolveCv(cv, library, vars)).split(/\s+/).filter(Boolean).length;
 }
