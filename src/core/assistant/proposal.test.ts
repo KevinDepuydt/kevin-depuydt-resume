@@ -334,6 +334,32 @@ describe('staleKeys', () => {
     expect(staleKeys(onHeadline, s1)).toEqual([]);
   });
 
+  it('flags a proposal on an entry absent from the CV once another one added it', () => {
+    const s0 = baseState();
+    const a = proposal(entryVariant('A', 'exp-1'), s0, { id: 'a' });
+    const b = proposal(entryVariant('B', 'exp-1'), s0, { id: 'b' });
+    expect(b.fingerprints).toEqual({ 'exp-1/': 'absent' });
+    expect(staleKeys(b, s0)).toEqual([]);
+
+    const s1 = applyProposal(s0, a, opts('n1')).state;
+    expect(staleKeys(b, s1)).toEqual(['exp-1/']);
+  });
+
+  it('flags a headline proposal made when the CV headline did not resolve', () => {
+    const s0 = baseState();
+    cv(s0, 'cv1').headlineVariantId = 'gone';
+    const body: ProposalBody = {
+      type: 'headline',
+      content: { fr: { title: 'T', introduction: 'I' }, en: { title: 'T', introduction: 'I' } },
+    };
+    const a = proposal(body, s0, { id: 'a' });
+    const b = proposal(body, s0, { id: 'b' });
+    expect(b.fingerprints).toEqual({ 'headline/': 'absent' });
+
+    const s1 = applyProposal(s0, a, opts('h1')).state;
+    expect(staleKeys(b, s1)).toEqual(['headline/']);
+  });
+
   it('flags a changed dossier', () => {
     const s0 = baseState();
     const p = proposal({ type: 'dossier', entryId: 'exp-0', section: 'Contexte', text: 'B' }, s0);

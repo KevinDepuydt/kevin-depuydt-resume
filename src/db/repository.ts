@@ -210,12 +210,15 @@ export async function exportAll(): Promise<string> {
 
 export async function importAll(json: string): Promise<void> {
   const { library, cvs, offers } = await parse(json);
-  await db.transaction('rw', [db.profile, db.entries, db.cvs, db.offers], async () => {
+  await db.transaction('rw', [db.profile, db.entries, db.cvs, db.offers, db.conversations], async () => {
     await Promise.all([db.profile.clear(), db.entries.clear(), db.cvs.clear(), db.offers.clear()]);
     await db.profile.put({ ...library.profile, id: PROFILE_ID });
     await db.entries.bulkPut(library.entries);
     await db.cvs.bulkPut(cvs);
     await db.offers.bulkPut(offers);
+    // Conversations are not exported: keep only those of the imported CVs.
+    const imported = new Set(cvs.map((c) => c.id));
+    await db.conversations.filter((c) => !imported.has(c.cvId)).delete();
   });
 }
 
@@ -332,10 +335,11 @@ function setStatuses(
   return { ...conversation, messages: conversation.messages.map((m) => (m.role === 'proposal' ? update(m) : m)) };
 }
 
-/** Applies a pending proposal in one transaction; rejects, writing nothing, when its data changed. */
+/** Applies a pending proposal in one transaction; rejects, writing nothing, when it was already handled or its data changed. */
 export async function applyProposalMessage(cvId: string, messageId: string): Promise<void> {
   await db.transaction('rw', [db.profile, db.entries, db.cvs, db.conversations], async () => {
     const { conversation, message } = await findProposalMessage(cvId, messageId);
+    if (message.status !== 'pending') throw new Error('Cette proposition a déjà été traitée');
     const state = await readAssistantState();
     const { proposal } = message;
     if (staleKeys(proposal, state).length > 0) throw new Error(STALE_ERROR);

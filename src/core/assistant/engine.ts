@@ -51,6 +51,8 @@ export interface TurnResult {
   stoppedAtLimit: boolean;
 }
 
+const PARAGRAPH = '\n\n';
+
 /** Tool calls allowed per message from Kevin. */
 export const MAX_TOOL_CALLS = 8;
 
@@ -399,7 +401,14 @@ export async function runAssistantTurn(input: TurnInput): Promise<TurnResult> {
         tools: TOOLS,
         messages,
       });
+      // A new call's text starts a new paragraph after the text of the earlier calls.
+      let separate = text !== '';
       stream.on('text', (delta) => {
+        if (separate) {
+          separate = false;
+          text += PARAGRAPH;
+          input.onText(PARAGRAPH);
+        }
         text += delta;
         input.onText(delta);
       });

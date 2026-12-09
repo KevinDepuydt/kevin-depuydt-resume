@@ -12,6 +12,7 @@ import {
   deleteCv,
   getActiveConversation,
   revertProposalMessage,
+  setProposalStatus,
   updateProposalDossierText,
   startNewConversation,
   deleteEntry,
@@ -352,6 +353,53 @@ describe('repository', () => {
       );
       expect(await snapshot()).toEqual(before);
       expect((await activeMessage('m-p1')).status).toBe('pending');
+    });
+
+    it('rejects the second proposal on an entry absent from the CV once the first added it', async () => {
+      await setup();
+      await saveEntry({ ...baseEntry, id: 'e2' });
+      const onE2 = async (id: string, text: string): Promise<ChatMessage> => {
+        const library = await getLibrary();
+        const cvs = await db.cvs.toArray();
+        const body: Proposal['body'] = { type: 'entryVariant', entryId: 'e2', content: content(text) };
+        const proposal: Proposal = {
+          id,
+          cvId: 'cv1',
+          createdAt: '2026-01-01',
+          rationale: 'r',
+          usesChatFacts: false,
+          body,
+          fingerprints: fingerprintsFor(body, cvs.find((c) => c.id === 'cv1')!, { library, cvs }),
+        };
+        return { id: `m-${id}`, role: 'proposal', proposal, status: 'pending', createdAt: '2026-01-01' };
+      };
+      await appendMessages('cv1', [await onE2('a', 'A'), await onE2('b', 'B')]);
+      await applyProposalMessage('cv1', 'm-a');
+      const before = await snapshot();
+      await expect(applyProposalMessage('cv1', 'm-b')).rejects.toThrow('Les données ont changé depuis cette proposition');
+      expect(await snapshot()).toEqual(before);
+      expect((await activeMessage('m-b')).status).toBe('pending');
+    });
+
+    it('rejects applying a proposal that is no longer pending', async () => {
+      await setup();
+      await appendMessages('cv1', [await proposalMessage('p1')]);
+      await setProposalStatus('cv1', 'm-p1', 'ignored');
+      const before = await snapshot();
+      await expect(applyProposalMessage('cv1', 'm-p1')).rejects.toThrow('Cette proposition a déjà été traitée');
+      expect(await snapshot()).toEqual(before);
+      expect((await activeMessage('m-p1')).status).toBe('ignored');
+    });
+
+    it('importAll deletes the conversations of CVs that are not imported', async () => {
+      await setup();
+      const json = await exportAll();
+      await db.cvs.put({ ...cv1, id: 'gone' });
+      await appendMessages('cv1', [{ id: 'u1', role: 'user', text: 'hi', createdAt: '2026-01-01' }]);
+      await appendMessages('gone', [{ id: 'u2', role: 'user', text: 'hi', createdAt: '2026-01-01' }]);
+      await importAll(json);
+      expect(await db.conversations.where('cvId').equals('cv1').count()).toBe(1);
+      expect(await db.conversations.where('cvId').equals('gone').count()).toBe(0);
     });
 
     it('reverts an in-place update and rejects when the variant changed since', async () => {

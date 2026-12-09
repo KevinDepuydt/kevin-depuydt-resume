@@ -6,7 +6,7 @@ import {
   type ProposalBody,
   type ProposalPart,
 } from 'core/assistant/proposal';
-import { scoreCv } from 'core/ats/score';
+import { scoreCv, type StructureIssue } from 'core/ats/score';
 import { countPrintedWords } from 'core/ats/text';
 
 export interface FieldDiff {
@@ -19,7 +19,7 @@ export interface FieldDiff {
 export interface ProposalPreview {
   target: string;
   diffs: FieldDiff[];
-  score?: { before: number; after: number; addedIssues: string[]; removedIssues: string[] };
+  score?: { before: number; after: number; addedIssues: StructureIssue['code'][]; removedIssues: StructureIssue['code'][] };
   wordsBefore: number;
   wordsAfter: number;
 }
@@ -213,7 +213,7 @@ export function previewProposal(
       scoreCv({ cv, library: s.library, offer, vars, overflowsOnePage: false, now });
     const b = run(cvBefore, state);
     const a = run(cvAfter, after);
-    const codes = (r: typeof b) => r.issues.map((i) => i.code as string);
+    const codes = (r: typeof b) => r.issues.map((i) => i.code);
     const bc = codes(b);
     const ac = codes(a);
     result.score = {

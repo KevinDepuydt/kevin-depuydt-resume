@@ -59,7 +59,13 @@ function selectedVariantId(cv: Cv, entryId: string): string | undefined {
   return undefined;
 }
 
-/** Fingerprints of the data the body reads or modifies: selected variants, dossiers, CV layout. */
+/** Fingerprint of a headline or entry with no selected variant (keys `headline/`, `<entryId>/`). */
+const ABSENT = 'absent';
+
+/**
+ * Fingerprints of the data the body reads or modifies: selected variants, dossiers, CV layout.
+ * A headline or entry with no selected variant is recorded as absent, so the proposal becomes stale once one is selected.
+ */
 export function fingerprintsFor(body: ProposalBody, cv: Cv, state: AssistantState): Record<string, string> {
   const result: Record<string, string> = {};
   const { library } = state;
@@ -68,6 +74,7 @@ export function fingerprintsFor(body: ProposalBody, cv: Cv, state: AssistantStat
       case 'headline': {
         const variant = library.profile.headlines.find((v) => v.id === cv.headlineVariantId);
         if (variant) result[`headline/${variant.id}`] = variantHash(variant);
+        else result['headline/'] = ABSENT;
         break;
       }
       case 'entryVariant': {
@@ -75,6 +82,7 @@ export function fingerprintsFor(body: ProposalBody, cv: Cv, state: AssistantStat
         const entry = library.entries.find((e) => e.id === part.entryId);
         const variant = entry?.variants.find((v) => v.id === variantId);
         if (variant) result[`${part.entryId}/${variant.id}`] = variantHash(variant);
+        else result[`${part.entryId}/`] = ABSENT;
         break;
       }
       case 'dossier': {

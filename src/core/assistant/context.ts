@@ -98,7 +98,7 @@ const partTarget = (part: ProposalPart): string => {
 const bodyTarget = (body: ProposalBody): string =>
   body.type === 'group' ? [...new Set(body.parts.map(partTarget))].join(', ') : partTarget(body);
 
-/** Chat history as API messages: proposals become one summary line; errors are dropped. */
+/** Chat history as API messages: proposals become one summary line (status, rationale, body as JSON); errors are dropped. */
 export function historyToMessages(history: ChatMessage[]): Anthropic.Beta.BetaMessageParam[] {
   const messages: { role: 'user' | 'assistant'; content: string }[] = [];
   const push = (role: 'user' | 'assistant', text: string) => {
@@ -114,7 +114,10 @@ export function historyToMessages(history: ChatMessage[]): Anthropic.Beta.BetaMe
         break;
       case 'proposal': {
         const { proposal, status } = message;
-        push('assistant', `[Proposition ${proposal.id} (${proposal.body.type}, ${bodyTarget(proposal.body)}) : ${status}]`);
+        push(
+          'assistant',
+          `[Proposition ${proposal.id} (${proposal.body.type}, ${bodyTarget(proposal.body)}) : ${status}] ${proposal.rationale} — contenu : ${JSON.stringify(proposal.body)}`,
+        );
         break;
       }
       case 'error':

@@ -189,7 +189,7 @@ describe('runAssistantTurn', () => {
     expect(p.id).toEqual(expect.any(String));
     expect(p.fingerprints).toHaveProperty('exp-0/exp-0-default');
     expect(result.proposals).toEqual(proposals);
-    expect(result.text).toBe('Voici une proposition. À toi de valider.');
+    expect(result.text).toBe('Voici une proposition. \n\nÀ toi de valider.');
     expect(result.stoppedAtLimit).toBe(false);
 
     expect(calls).toHaveLength(2);
@@ -198,6 +198,24 @@ describe('runAssistantTurn', () => {
     expect(resultText(res)).toContain('en attente de sa validation');
     const assistant = calls[1].messages[calls[1].messages.length - 2];
     expect(assistant.role).toBe('assistant');
+  });
+
+  it('separates the texts of two API calls with a blank line, in the deltas too', async () => {
+    const { client } = scriptedClient([
+      message('tool_use', [textBlock('Je regarde.'), toolUse('get_cv', {})]),
+      message('end_turn', [textBlock('Voilà.')]),
+    ]);
+    const { promise, deltas } = turn(client);
+    const result = await promise;
+    expect(result.text).toBe('Je regarde.\n\nVoilà.');
+    expect(deltas.join('')).toBe(result.text);
+  });
+
+  it('adds no separator when the earlier calls had no text', async () => {
+    const { client } = scriptedClient([message('tool_use', [toolUse('get_cv', {})]), message('end_turn', [textBlock('Voilà.')])]);
+    const { promise, deltas } = turn(client);
+    expect((await promise).text).toBe('Voilà.');
+    expect(deltas.join('')).toBe('Voilà.');
   });
 
   it('propose on an unknown entry: is_error tool_result, no proposal', async () => {
@@ -353,6 +371,9 @@ describe('historyToMessages', () => {
     const messages = historyToMessages(history);
     expect(messages.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
     expect(JSON.stringify(messages[1].content)).toContain('[Proposition p1 (entryVariant, exp-0) : applied]');
+    const summary = messages[1].content as string;
+    expect(summary).toContain('[Proposition p1 (entryVariant, exp-0) : applied] R. — contenu : ');
+    expect(summary).toContain(JSON.stringify(validBody));
     expect(JSON.stringify(messages[1].content)).toContain('Voici.');
   });
 });
