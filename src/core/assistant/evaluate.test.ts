@@ -262,6 +262,32 @@ describe('runEvaluation', () => {
     expect(await kindOf(runEvaluation({ ...base, client }))).toBe('auth');
   });
 
+  it('a judge failing with a network error is counted invalid, the others are kept → n = 4', async () => {
+    const { client, judgeCalls, synthesisCalls } = fakeClient([
+      () => {
+        throw new Anthropic.APIConnectionError({ message: 'Connection error.' });
+      },
+      ...[60, 60, 60, 60].map((n) => ok(verdict(n))),
+    ]);
+    const onProgress = vi.fn();
+    const result = await runEvaluation({ ...base, client, onProgress });
+    expect(result.n).toBe(4);
+    expect(result.total).toBe(5);
+    expect(judgeCalls()).toBe(5);
+    expect(synthesisCalls()).toBe(1);
+    expect(onProgress).toHaveBeenCalledTimes(5);
+  });
+
+  it('every judge failing with a rate limit → invalidResponse', async () => {
+    const { client, synthesisCalls } = fakeClient(
+      Array.from({ length: 5 }, () => () => {
+        throw new Anthropic.RateLimitError(429, undefined, 'rate limited', new Headers());
+      }),
+    );
+    expect(await kindOf(runEvaluation({ ...base, client }))).toBe('invalidResponse');
+    expect(synthesisCalls()).toBe(0);
+  });
+
   it('synthesis counts are clamped to n, sorted desc and capped at 6', async () => {
     const many = Array.from({ length: 8 }, (_, i) => ({ text: `s${i}`, count: i }));
     const { client } = fakeClient([60, 60, 60, 60, 60].map((n) => ok(verdict(n))), () =>

@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import type { Cv, JobOffer, Library } from 'core/model';
-import { ExtractionError, toExtractionError, type MessagesClient } from 'core/ats/extract';
+import { ExtractionError, toExtractionError, type ExtractionErrorKind, type MessagesClient } from 'core/ats/extract';
 import { cvPlainTextOf, normalize } from 'core/ats/text';
 import { resolveCv } from 'core/resolve';
 import { cvVars } from 'core/assistant/context';
@@ -42,6 +42,8 @@ export const UNSTABLE_STD_DEV = 10;
 export const MAX_RECURRING = 6;
 
 const STATUSES = ['prouvé', 'mentionné', 'absent'] as const;
+/** Judge errors that fail the whole evaluation; any other error only invalidates that judge. */
+const FATAL_KINDS: readonly ExtractionErrorKind[] = ['auth', 'noApiKey'];
 
 const VerdictSchema = z.object({
   note: z.number().min(0).max(100),
@@ -249,7 +251,15 @@ export async function runEvaluation(opts: {
   let done = 0;
   const judge = async (): Promise<JudgeVerdict | null> => {
     const call = () => callStructured(client, opts.model, { content: prompt, schema: VERDICT_JSON_SCHEMA }, parseVerdict);
-    const verdict = (await call()) ?? (await call());
+    let verdict: JudgeVerdict | null;
+    try {
+      verdict = (await call()) ?? (await call());
+    } catch (error) {
+      // A missing or rejected key fails the whole evaluation; any other error (network, rate limit,
+      // 5xx) only loses this judge.
+      if (error instanceof ExtractionError && FATAL_KINDS.includes(error.kind)) throw error;
+      verdict = null;
+    }
     opts.onProgress?.(++done, JUDGES);
     return verdict;
   };
