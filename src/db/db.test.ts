@@ -22,4 +22,19 @@ describe('CvFactoryDb upgrade', () => {
     db.close();
     await Dexie.delete(name);
   });
+
+  it('opens a v2 database in v3 with an empty conversations table', async () => {
+    const name = 'cv-factory-upgrade-v3-test';
+    const v2 = new Dexie(name);
+    v2.version(1).stores({ profile: 'id', entries: 'id, kind', cvs: 'id, updatedAt', offers: 'id', settings: 'key' });
+    v2.version(2).stores({ cvs: 'id, updatedAt' });
+    await v2.table('cvs').put({ id: 'a', template: 'modern', updatedAt: '2026-01-01' });
+    v2.close();
+
+    const db = new CvFactoryDb(name);
+    expect(await db.conversations.count()).toBe(0);
+    expect((await db.cvs.toArray()).map((cv) => cv.id)).toEqual(['a']);
+    db.close();
+    await Dexie.delete(name);
+  });
 });

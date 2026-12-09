@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie';
 import { LEGACY_TEMPLATES } from 'core/exchange';
+import type { Conversation } from 'core/assistant/conversation';
 import type { Cv, Entry, JobOffer, Profile } from 'core/model';
 
 export type ProfileRow = Profile & { id: 'me' };
@@ -14,6 +15,7 @@ export class CvFactoryDb extends Dexie {
   cvs!: Table<Cv, string>;
   offers!: Table<JobOffer, string>;
   settings!: Table<SettingRow, string>;
+  conversations!: Table<Conversation, string>;
 
   constructor(name = 'cv-factory') {
     super(name);
@@ -34,6 +36,8 @@ export class CvFactoryDb extends Dexie {
           if (replacement) cv.template = replacement;
         }),
     );
+    // v3: assistant conversations, one row per conversation.
+    this.version(3).stores({ conversations: 'id, cvId' });
   }
 }
 

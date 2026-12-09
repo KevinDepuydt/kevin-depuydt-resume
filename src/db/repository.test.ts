@@ -4,7 +4,15 @@ import { newId } from 'core/ids';
 import { ExchangeError } from 'core/exchange';
 import type { AtsCriterion, Cv, Entry, JobOffer } from 'core/model';
 import { db } from 'db/db';
+import type { ChatMessage } from 'core/assistant/conversation';
+import { fingerprintsFor, type Proposal } from 'core/assistant/proposal';
 import {
+  appendMessages,
+  applyProposalMessage,
+  deleteCv,
+  getActiveConversation,
+  revertProposalMessage,
+  startNewConversation,
   deleteEntry,
   deleteOffer,
   deleteVariant,
@@ -268,5 +276,153 @@ describe('repository', () => {
     await db.open();
     await importAll(json);
     expect(await snapshot()).toEqual(before);
+  });
+
+  describe('assistant', () => {
+    const content = (label: string) => ({ fr: { label }, en: { label } });
+    const baseEntry: Entry = {
+      id: 'e1',
+      kind: 'skill',
+      facts: {},
+      variants: [{ id: 'v1', name: 'one', content: content('a') }],
+    };
+    const cv1: Cv = {
+      id: 'cv1',
+      name: 'CV un',
+      lang: 'fr',
+      theme: 'default',
+      template: 'modern',
+      showPhoto: false,
+      headlineVariantId: 'h',
+      sections: [{ kind: 'skill', items: [{ entryId: 'e1', variantId: 'v1' }] }],
+      updatedAt: '2020-01-01',
+    };
+
+    async function setup() {
+      await ensureSeeded();
+      await saveEntry(baseEntry);
+      await db.cvs.bulkPut([cv1]);
+    }
+
+    async function proposalMessage(id: string, extra: Partial<Proposal> = {}, text = 'b'): Promise<ChatMessage> {
+      const library = await getLibrary();
+      const cvs = await db.cvs.toArray();
+      const body: Proposal['body'] = { type: 'entryVariant', entryId: 'e1', content: content(text) };
+      const proposal: Proposal = {
+        id,
+        cvId: 'cv1',
+        createdAt: '2026-01-01',
+        rationale: 'r',
+        usesChatFacts: false,
+        body,
+        fingerprints: fingerprintsFor(body, cvs.find((c) => c.id === 'cv1')!, { library, cvs }),
+        ...extra,
+      };
+      return { id: `m-${id}`, role: 'proposal', proposal, status: 'pending', createdAt: '2026-01-01' };
+    }
+
+    const activeMessage = async (id: string) =>
+      (await getActiveConversation('cv1'))!.messages.find((m) => m.id === id) as Extract<ChatMessage, { role: 'proposal' }>;
+
+    it('applies a proposal atomically and marks alternatives notChosen', async () => {
+      await setup();
+      await appendMessages('cv1', [
+        await proposalMessage('p1', { alternativeGroup: 'g' }),
+        await proposalMessage('p2', { alternativeGroup: 'g' }, 'c'),
+      ]);
+      await applyProposalMessage('cv1', 'm-p1');
+      const entry = (await getLibrary()).entries.find((e) => e.id === 'e1')!;
+      expect(entry.variants).toHaveLength(2);
+      const added = entry.variants[1];
+      expect(added.cvId).toBe('cv1');
+      expect((await getCv('cv1'))!.sections[0].items[0].variantId).toBe(added.id);
+      expect((await getCv('cv1'))!.updatedAt > '2020-01-01').toBe(true);
+      expect((await activeMessage('m-p1')).status).toBe('applied');
+      expect((await activeMessage('m-p2')).status).toBe('notChosen');
+    });
+
+    it('rejects a stale proposal and writes nothing', async () => {
+      await setup();
+      await appendMessages('cv1', [await proposalMessage('p1')]);
+      await updateEntry('e1', (e) => ({ ...e, variants: [{ ...e.variants[0], content: content('changed') }] }));
+      const before = await snapshot();
+      await expect(applyProposalMessage('cv1', 'm-p1')).rejects.toThrow(
+        'Les données ont changé depuis cette proposition',
+      );
+      expect(await snapshot()).toEqual(before);
+      expect((await activeMessage('m-p1')).status).toBe('pending');
+    });
+
+    it('reverts an in-place update and rejects when the variant changed since', async () => {
+      await setup();
+      // First apply creates the variant dedicated to cv1; the next proposals update it in place.
+      await appendMessages('cv1', [await proposalMessage('p1')]);
+      await applyProposalMessage('cv1', 'm-p1');
+      await appendMessages('cv1', [await proposalMessage('p3', {}, 'd')]);
+      await applyProposalMessage('cv1', 'm-p3');
+      const applied = await activeMessage('m-p3');
+      expect(applied.replaced).toHaveLength(1);
+      const variantId = applied.replaced![0].previous.id;
+
+      await revertProposalMessage('cv1', 'm-p3');
+      const variant = (await getLibrary()).entries.find((e) => e.id === 'e1')!.variants.find((v) => v.id === variantId)!;
+      expect(variant.content).toEqual(content('b'));
+      expect((await activeMessage('m-p3')).status).toBe('reverted');
+
+      // Apply again, then edit the variant: revert must be refused.
+      await appendMessages('cv1', [await proposalMessage('p4', {}, 'e')]);
+      await applyProposalMessage('cv1', 'm-p4');
+      await updateEntry('e1', (e) => ({
+        ...e,
+        variants: e.variants.map((v) => (v.id === variantId ? { ...v, content: content('manual') } : v)),
+      }));
+      await expect(revertProposalMessage('cv1', 'm-p4')).rejects.toThrow(
+        'Les données ont changé depuis cette proposition',
+      );
+      expect((await activeMessage('m-p4')).status).toBe('applied');
+    });
+
+    it('startNewConversation archives the active one', async () => {
+      await setup();
+      await appendMessages('cv1', [{ id: 'u', role: 'user', text: 'hi', createdAt: '2026-01-01' }]);
+      const first = (await getActiveConversation('cv1'))!;
+      await startNewConversation('cv1');
+      const next = (await getActiveConversation('cv1'))!;
+      expect(next.id).not.toBe(first.id);
+      expect(next.messages).toEqual([]);
+      expect((await db.conversations.get(first.id))!.archivedAt).toBeDefined();
+    });
+
+    it('deleteCv removes conversations and unused dedicated variants only', async () => {
+      await setup();
+      const cv2: Cv = { ...cv1, id: 'cv2', sections: [{ kind: 'skill', items: [{ entryId: 'e1', variantId: 'v3' }] }] };
+      await saveEntry({
+        ...baseEntry,
+        variants: [
+          { id: 'v1', name: 'one', content: content('a') },
+          { id: 'v2', name: 'two', cvId: 'cv1', content: content('b') },
+          { id: 'v3', name: 'three', cvId: 'cv1', content: content('c') },
+        ],
+      });
+      await db.cvs.put({ ...cv1, sections: [{ kind: 'skill', items: [{ entryId: 'e1', variantId: 'v2' }] }] });
+      await db.cvs.put(cv2);
+      await appendMessages('cv1', [{ id: 'u', role: 'user', text: 'hi', createdAt: '2026-01-01' }]);
+
+      await deleteCv('cv1');
+
+      expect(await db.conversations.where('cvId').equals('cv1').count()).toBe(0);
+      const variants = (await getLibrary()).entries.find((e) => e.id === 'e1')!.variants;
+      expect(variants.map((v) => v.id)).toEqual(['v1', 'v3']);
+      expect(variants[1].cvId).toBeUndefined();
+    });
+
+    it('deleteCv keeps the last variant of an entry', async () => {
+      await setup();
+      await saveEntry({ ...baseEntry, variants: [{ id: 'v1', name: 'one', cvId: 'cv1', content: content('a') }] });
+      await deleteCv('cv1');
+      const variants = (await getLibrary()).entries.find((e) => e.id === 'e1')!.variants;
+      expect(variants).toHaveLength(1);
+      expect(variants[0].cvId).toBeUndefined();
+    });
   });
 });

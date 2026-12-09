@@ -2,7 +2,10 @@ import seed from 'data/seed.json';
 import { newId } from 'core/ids';
 import { ExchangeError, parse, serialize } from 'core/exchange';
 import { applyPatch, validatePatch, type CvPatch } from 'core/patch';
-import type { Cv, Entry, JobOffer, Library, Profile } from 'core/model';
+import { applyProposal, fingerprintsFor, staleKeys, validateProposal, type AssistantState, type Proposal, type ProposalPart, type Replaced } from 'core/assistant/proposal';
+import type { ChatMessage, Conversation } from 'core/assistant/conversation';
+import { variantHash } from 'core/patch';
+import type { Cv, Entry, JobOffer, Library, Profile, Variant } from 'core/model';
 import { db } from 'db/db';
 
 const PROFILE_ID = 'me';
@@ -129,8 +132,31 @@ export async function duplicateCv(id: string, name: string): Promise<Cv> {
   return copy;
 }
 
+/** Drops the variants written for `cvId` that `isUsed` rejects (keeping at least one), and detaches the kept ones. */
+function cleanVariants(variants: Variant[], cvId: string, isUsed: (variantId: string) => boolean): Variant[] {
+  const kept = variants.filter((v) => v.cvId !== cvId || isUsed(v.id));
+  const result = kept.length > 0 ? kept : variants.slice(0, 1);
+  return result.map(({ cvId: owner, ...v }) => (owner === cvId ? v : { ...v, ...(owner ? { cvId: owner } : {}) }));
+}
+
+/** Deletes the CV and its conversations, and the variants written for it that no other CV selects. */
 export async function deleteCv(id: string): Promise<void> {
-  await db.cvs.delete(id);
+  await db.transaction('rw', [db.cvs, db.entries, db.profile, db.conversations], async () => {
+    await db.cvs.delete(id);
+    await db.conversations.where('cvId').equals(id).delete();
+    const others = await db.cvs.toArray();
+    for (const entry of await db.entries.toArray()) {
+      if (!entry.variants.some((v) => v.cvId === id)) continue;
+      const isUsed = (variantId: string) =>
+        others.some((c) => c.sections.some((s) => s.items.some((i) => i.entryId === entry.id && i.variantId === variantId)));
+      await db.entries.put({ ...entry, variants: cleanVariants(entry.variants, id, isUsed) });
+    }
+    const row = await db.profile.get(PROFILE_ID);
+    if (row?.headlines.some((v) => v.cvId === id)) {
+      const isUsed = (variantId: string) => others.some((c) => c.headlineVariantId === variantId);
+      await db.profile.put({ ...row, headlines: cleanVariants(row.headlines, id, isUsed) });
+    }
+  });
 }
 
 export function listOffers(): Promise<JobOffer[]> {
@@ -211,4 +237,151 @@ export async function importPatch(patch: CvPatch): Promise<void> {
     const knownCvs = new Set(cvs.map((c) => c.id));
     await db.cvs.bulkPut(next.cvs.filter((c) => !knownCvs.has(c.id)));
   });
+}
+
+const STALE_ERROR = 'Les données ont changé depuis cette proposition';
+const todayIso = () => new Date().toISOString().slice(0, 10);
+
+export function getActiveConversation(cvId: string): Promise<Conversation | undefined> {
+  return db.conversations.where('cvId').equals(cvId).filter((c) => !c.archivedAt).first();
+}
+
+export async function appendMessages(cvId: string, messages: ChatMessage[]): Promise<void> {
+  await db.transaction('rw', db.conversations, async () => {
+    const active = await getActiveConversation(cvId);
+    if (active) await db.conversations.put({ ...active, messages: [...active.messages, ...messages] });
+    else await db.conversations.put({ id: newId(), cvId, createdAt: new Date().toISOString(), messages });
+  });
+}
+
+export async function startNewConversation(cvId: string): Promise<void> {
+  await db.transaction('rw', db.conversations, async () => {
+    const now = new Date().toISOString();
+    const active = await getActiveConversation(cvId);
+    if (active) await db.conversations.put({ ...active, archivedAt: now });
+    await db.conversations.put({ id: newId(), cvId, createdAt: now, messages: [] });
+  });
+}
+
+type ProposalMessage = Extract<ChatMessage, { role: 'proposal' }>;
+
+async function findProposalMessage(cvId: string, messageId: string): Promise<{ conversation: Conversation; message: ProposalMessage }> {
+  const conversations = await db.conversations.where('cvId').equals(cvId).toArray();
+  for (const conversation of conversations) {
+    const message = conversation.messages.find((m) => m.id === messageId);
+    if (message?.role === 'proposal') return { conversation, message };
+  }
+  throw new Error(`Proposition introuvable : ${messageId}`);
+}
+
+export async function setProposalStatus(cvId: string, messageId: string, status: 'ignored'): Promise<void> {
+  await db.transaction('rw', db.conversations, async () => {
+    const { conversation } = await findProposalMessage(cvId, messageId);
+    await db.conversations.put({
+      ...conversation,
+      messages: conversation.messages.map((m) => (m.id === messageId && m.role === 'proposal' ? { ...m, status } : m)),
+    });
+  });
+}
+
+async function readAssistantState(): Promise<AssistantState> {
+  const row = await db.profile.get(PROFILE_ID);
+  if (!row) throw new Error('Library not initialised: call ensureSeeded() first');
+  const { id: _id, ...profile } = row;
+  return { library: { profile, entries: await db.entries.toArray() }, cvs: await db.cvs.toArray() };
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Writes what differs between two states (profile, entries, CVs), CVs with a new updatedAt. */
+async function writeState(before: AssistantState, after: AssistantState): Promise<void> {
+  if (!same(before.library.profile.headlines, after.library.profile.headlines)) {
+    await db.profile.put({ ...after.library.profile, id: PROFILE_ID });
+  }
+  const oldEntries = new Map(before.library.entries.map((e) => [e.id, e]));
+  await db.entries.bulkPut(after.library.entries.filter((e) => !same(e, oldEntries.get(e.id))));
+  const oldCvs = new Map(before.cvs.map((c) => [c.id, c]));
+  const now = new Date().toISOString();
+  await db.cvs.bulkPut(after.cvs.filter((c) => !same(c, oldCvs.get(c.id))).map((c) => ({ ...c, updatedAt: now })));
+}
+
+function setStatuses(
+  conversation: Conversation,
+  update: (m: ProposalMessage) => ProposalMessage,
+): Conversation {
+  return { ...conversation, messages: conversation.messages.map((m) => (m.role === 'proposal' ? update(m) : m)) };
+}
+
+/** Applies a pending proposal in one transaction; rejects, writing nothing, when its data changed. */
+export async function applyProposalMessage(cvId: string, messageId: string): Promise<void> {
+  await db.transaction('rw', [db.profile, db.entries, db.cvs, db.conversations], async () => {
+    const { conversation, message } = await findProposalMessage(cvId, messageId);
+    const state = await readAssistantState();
+    const { proposal } = message;
+    if (staleKeys(proposal, state).length > 0) throw new Error(STALE_ERROR);
+    const errors = validateProposal(proposal, state);
+    if (errors.length > 0) throw new Error(errors.join(' ; '));
+    const { state: next, replaced } = applyProposal(state, proposal, { newId, today: todayIso() });
+    await writeState(state, next);
+    await db.conversations.put(
+      setStatuses(conversation, (m) => {
+        if (m.id === messageId) return { ...m, status: 'applied', replaced };
+        const group = proposal.alternativeGroup;
+        return group && m.proposal.alternativeGroup === group && m.status === 'pending' ? { ...m, status: 'notChosen' } : m;
+      }),
+    );
+  });
+}
+
+/** Restores the variants an applied proposal updated in place; rejects if one changed since. */
+export async function revertProposalMessage(cvId: string, messageId: string): Promise<void> {
+  await db.transaction('rw', [db.profile, db.entries, db.cvs, db.conversations], async () => {
+    const { conversation, message } = await findProposalMessage(cvId, messageId);
+    const replaced = message.replaced ?? [];
+    if (message.status !== 'applied' || replaced.length === 0) throw new Error('Rien à annuler pour cette proposition');
+    const state = await readAssistantState();
+    const cv = state.cvs.find((c) => c.id === cvId);
+    if (!cv) throw new Error(STALE_ERROR);
+
+    const parts = replaced.map((r): ProposalPart => {
+      const content = r.previous.content;
+      if (r.key.startsWith('headline/')) return { type: 'headline', content: content as never };
+      return { type: 'entryVariant', entryId: r.key.slice(0, r.key.indexOf('/')), content };
+    });
+    const body: Proposal['body'] = { type: 'group', parts };
+    const inverse: Proposal = {
+      ...message.proposal,
+      id: newId(),
+      usesChatFacts: false,
+      alternativeGroup: undefined,
+      rationale: 'Annulation',
+      body,
+      fingerprints: fingerprintsFor(body, cv, state),
+    };
+    // The variants must still hold exactly what the apply wrote.
+    const written = writtenHashes(message.proposal, replaced);
+    for (const { key } of replaced) if (inverse.fingerprints[key] !== written[key]) throw new Error(STALE_ERROR);
+    if (staleKeys(inverse, state).length > 0) throw new Error(STALE_ERROR);
+    const errors = validateProposal(inverse, state);
+    if (errors.length > 0) throw new Error(errors.join(' ; '));
+    const { state: next, replaced: restored } = applyProposal(state, inverse, { newId, today: todayIso() });
+    if (restored.length !== replaced.length) throw new Error(STALE_ERROR);
+    await writeState(state, next);
+    await db.conversations.put(setStatuses(conversation, (m) => (m.id === messageId ? { ...m, status: 'reverted' } : m)));
+  });
+}
+
+/** Hash of each replaced variant as the apply wrote it (previous variant with the proposed content). */
+function writtenHashes(proposal: Proposal, replaced: Replaced[]): Record<string, string> {
+  const parts = proposal.body.type === 'group' ? proposal.body.parts : [proposal.body];
+  const result: Record<string, string> = {};
+  for (const { key, previous } of replaced) {
+    const part = parts.find((p) =>
+      key.startsWith('headline/') ? p.type === 'headline' : p.type === 'entryVariant' && key.startsWith(`${p.entryId}/`),
+    );
+    if (part && (part.type === 'headline' || part.type === 'entryVariant')) {
+      result[key] = variantHash({ ...previous, content: part.content });
+    }
+  }
+  return result;
 }
